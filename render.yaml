@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: H27
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true

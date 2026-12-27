@@ -1,0 +1,16 @@
+{
+  "name": "h27-honestidad27",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor Android wrapper for H27 Honestidad27",
+  "scripts": {
+    "android:prepare": "cap add android && cap sync android",
+    "android:sync": "cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "typescript": "^5.6.0"
+  }
+}

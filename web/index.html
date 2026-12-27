@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b0d">
+  <meta name="description" content="H27 — Honestidad27. Inteligencia conversacional escéptica y basada en evidencia.">
+  <title>H27 — Honestidad27</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">H27</div>
+        <div class="brand-copy">
+          <div class="brand-name">HONESTIDAD27</div>
+          <div class="brand-subtitle">EVIDENCIA · CRITERIO · TRANSPARENCIA</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="status" id="status"><span class="status-dot"></span><span id="status-text">Conectando...</span></div>
+        <button class="icon-button" id="settings-open" type="button" aria-label="Configuración" title="Configuración">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.1 1.9-1.4-.5a7.9 7.9 0 0 1-1.5.9l-.2 1.5h-2.2l-.4-1.5a7.5 7.5 0 0 1-1.7 0l-.9 1.3-1.9-1.1.5-1.4a7.9 7.9 0 0 1-.9-1.5l-1.5-.2v-2.2l1.5-.4a7.5 7.5 0 0 1 0-1.7l-1.3-.9 1.1-1.9 1.4.5a7.9 7.9 0 0 1 1.5-.9l.2-1.5h2.2l.4 1.5a7.5 7.5 0 0 1 1.7 0l.9-1.3 1.9 1.1-.5 1.4a7.9 7.9 0 0 1 .9 1.5l1.5.2v2.2l-1.5.4a7.5 7.5 0 0 1 0 1.7Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="chat-layout">
+      <section class="intro" id="intro">
+        <div class="eyebrow">SISTEMA DE ANÁLISIS</div>
+        <h1>No busco darte la razón.<br><span>Busco qué es cierto.</span></h1>
+        <p>Plantea una afirmación, una duda o una teoría. H27 buscará evidencia, contrastará fuentes y separará los hechos de las interpretaciones.</p>
+        <div class="principles">
+          <span>01 / Hechos verificables</span>
+          <span>02 / Interpretación crítica</span>
+          <span>03 / Incertidumbre explícita</span>
+        </div>
+      </section>
+
+      <section class="conversation" id="conversation" aria-live="polite" aria-label="Conversación">
+        <div class="welcome-note" id="welcome-note">
+          <div class="welcome-rule"></div>
+          <p>H27 está preparada para analizar. No inventará una conclusión cuando la evidencia o el motor de IA no alcancen.</p>
+        </div>
+      </section>
+      <div class="pending" id="pending" hidden><span class="loader"></span><span>H27 está despertando...</span></div>
+
+      <form class="composer" id="chat-form">
+        <label class="sr-only" for="message">Escribe una consulta</label>
+        <textarea id="message" rows="1" maxlength="12000" placeholder="Escribe tu consulta..." required></textarea>
+        <button class="send-button" id="send" type="submit" aria-label="Enviar consulta">
+          <span>ENVIAR</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6-8-2Zm8 2 8-10"/></svg>
+        </button>
+      </form>
+      <footer class="footer"><span>H27 · HONESTIDAD27</span><span>La evidencia puede cambiar una conclusión.</span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-heading">
+        <div><div class="eyebrow">CONFIGURACIÓN LOCAL</div><h2 id="settings-title">Motor de inteligencia</h2></div>
+        <button class="icon-button" id="settings-close" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <p class="settings-copy">La búsqueda web funciona sin clave. Para generar análisis conversacional necesitas una clave de un proveedor compatible. Puedes usar un plan gratuito sujeto a sus límites.</p>
+      <label for="provider">Proveedor</label>
+      <select id="provider">
+        <option value="pollinations">Pollinations</option>
+        <option value="groq">Groq</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="openai">OpenAI</option>
+        <option value="together">Together AI</option>
+      </select>
+      <label for="model">Modelo</label>
+      <input id="model" type="text" autocomplete="off" value="openai/gpt-oss-20b">
+      <label for="api-key">Clave API</label>
+      <input id="api-key" type="password" autocomplete="off" placeholder="Pega aquí tu clave privada">
+      <div class="security-note">La clave se guarda únicamente en el almacenamiento de este dispositivo y se envía al servidor H27 por HTTPS en cada consulta. H27 no la escribe en su base de datos ni en sus registros. No uses una clave que no estés autorizado a utilizar.</div>
+      <div class="settings-actions">
+        <button class="secondary-button" id="settings-cancel" type="button">CANCELAR</button>
+        <button class="primary-button" id="settings-save" type="button">GUARDAR</button>
+      </div>
+      <p class="settings-footnote">Búsqueda: WebRouter, capa gratuita anónima. Inferencia: depende del proveedor seleccionado y de sus cuotas vigentes.</p>
+    </section>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
