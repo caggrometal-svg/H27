@@ -17,16 +17,21 @@
   const providerInput = $("provider");
   const modelInput = $("model");
   const keyInput = $("api-key");
+  const testButton = $("settings-test");
+  const testStatus = $("test-status");
 
   let history = [];
   try { history = JSON.parse(localStorage.getItem("h27_history") || "[]"); } catch (_) { history = []; }
 
   const modelDefaults = {
-    pollinations: "openai/gpt-oss-20b",
     groq: "llama-3.3-70b-versatile",
-    openrouter: "openai/gpt-oss-20b:free",
-    openai: "gpt-4o-mini",
-    together: "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+    openrouter: "meta-llama/llama-3.3-70b-instruct:free",
+    gemini: "gemini-2.0-flash"
+  };
+  const signupUrls = {
+    groq: "https://console.groq.com/keys",
+    openrouter: "https://openrouter.ai/settings/keys",
+    gemini: "https://aistudio.google.com/apikey"
   };
 
   function setStatus(text, mode) {
@@ -61,25 +66,31 @@
     item.appendChild(body);
 
     if (role === "assistant" && Array.isArray(sources) && sources.length) {
+      const details = document.createElement("details");
+      details.className = "sources-disclosure";
+      const summary = document.createElement("summary");
+      summary.textContent = "Ver fuentes consultadas (" + sources.length + ")";
+      details.appendChild(summary);
       const sourceBox = document.createElement("div");
       sourceBox.className = "sources";
-      const title = document.createElement("div");
-      title.className = "sources-title";
-      title.textContent = "FUENTES RECUPERADAS";
-      sourceBox.appendChild(title);
       sources.forEach((source, index) => {
-        const link = document.createElement("a");
-        link.className = "source-link";
-        link.href = source.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = (index + 1) + ". " + (source.title || source.url);
-        const detail = document.createElement("span");
-        detail.textContent = source.description || source.url;
-        link.appendChild(detail);
-        sourceBox.appendChild(link);
+        try {
+          const parsed = new URL(source.url);
+          if (!["https:", "http:"].includes(parsed.protocol)) return;
+          const link = document.createElement("a");
+          link.className = "source-link";
+          link.href = parsed.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = (index + 1) + ". " + (source.title || parsed.hostname);
+          const detail = document.createElement("span");
+          detail.textContent = source.description || parsed.hostname;
+          link.appendChild(detail);
+          sourceBox.appendChild(link);
+        } catch (_) {}
       });
-      item.appendChild(sourceBox);
+      details.appendChild(sourceBox);
+      item.appendChild(details);
     }
 
     if (role === "assistant" && confidence) {
@@ -94,29 +105,72 @@
   }
 
   function openSettings() {
-    providerInput.value = localStorage.getItem("h27_provider") || "pollinations";
-    modelInput.value = localStorage.getItem("h27_model") || modelDefaults[providerInput.value] || modelDefaults.pollinations;
+    providerInput.value = localStorage.getItem("h27_provider") || "groq";
+    modelInput.value = localStorage.getItem("h27_model") || modelDefaults[providerInput.value] || modelDefaults.groq;
     keyInput.value = localStorage.getItem("h27_api_key") || "";
+    updateKeyHint();
+    testStatus.textContent = "";
     modal.hidden = false;
     keyInput.focus();
   }
 
   function closeSettings() { modal.hidden = true; }
+  function updateKeyHint() {
+    keyInput.placeholder = "Clave gratuita: " + signupUrls[providerInput.value];
+  }
+  function persistSettings() {
+    localStorage.setItem("h27_provider", providerInput.value);
+    localStorage.setItem("h27_model", modelInput.value.trim() || modelDefaults[providerInput.value]);
+    if (keyInput.value.trim()) localStorage.setItem("h27_api_key", keyInput.value.trim());
+    else localStorage.removeItem("h27_api_key");
+  }
 
   $("settings-open").addEventListener("click", openSettings);
   $("settings-close").addEventListener("click", closeSettings);
   $("settings-cancel").addEventListener("click", closeSettings);
   modal.addEventListener("click", (event) => { if (event.target === modal) closeSettings(); });
   providerInput.addEventListener("change", () => {
-    modelInput.value = modelDefaults[providerInput.value] || "";
+    modelInput.value = modelDefaults[providerInput.value];
+    updateKeyHint();
+    testStatus.textContent = "";
   });
   $("settings-save").addEventListener("click", () => {
-    localStorage.setItem("h27_provider", providerInput.value);
-    localStorage.setItem("h27_model", modelInput.value.trim() || modelDefaults[providerInput.value]);
-    if (keyInput.value.trim()) localStorage.setItem("h27_api_key", keyInput.value.trim());
-    else localStorage.removeItem("h27_api_key");
+    persistSettings();
     closeSettings();
-    setStatus(keyInput.value.trim() ? "Motor configurado" : "Falta motor LLM", keyInput.value.trim() ? "active" : "error");
+    setStatus(localStorage.getItem("h27_api_key") ? "Motor configurado" : "Falta motor LLM", localStorage.getItem("h27_api_key") ? "active" : "error");
+  });
+
+  testButton.addEventListener("click", async () => {
+    const apiKey = keyInput.value.trim();
+    if (!apiKey) {
+      testStatus.textContent = "Pega primero una clave API.";
+      testStatus.className = "test-status error";
+      return;
+    }
+    testButton.disabled = true;
+    testStatus.textContent = "Probando conexión...";
+    testStatus.className = "test-status";
+    try {
+      const response = await fetch(API_BASE + "/test-llm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: providerInput.value,
+          model: modelInput.value.trim() || modelDefaults[providerInput.value],
+          api_key: apiKey
+        }),
+        signal: AbortSignal.timeout(50000)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Error HTTP " + response.status);
+      testStatus.textContent = "Conexión correcta: " + data.provider + " / " + data.model;
+      testStatus.className = "test-status success";
+    } catch (error) {
+      testStatus.textContent = error.message || "No se pudo verificar la clave.";
+      testStatus.className = "test-status error";
+    } finally {
+      testButton.disabled = false;
+    }
   });
 
   async function checkHealth() {
@@ -126,7 +180,7 @@
       if (!response.ok) throw new Error("HTTP " + response.status);
       const data = await response.json();
       const hasKey = Boolean(localStorage.getItem("h27_api_key"));
-      setStatus(hasKey || data.llm_server_configured ? "H27 activa" : "H27 activa · falta motor LLM", hasKey || data.llm_server_configured ? "active" : "error");
+      setStatus(hasKey || data.llm_server_configured ? "H27 activa" : "H27 activa · configura Groq", hasKey || data.llm_server_configured ? "active" : "error");
     } catch (_) {
       setStatus("H27 está despertando...", "");
     }
@@ -147,7 +201,7 @@
     setStatus("H27 está despertando...", "");
     const timer = setTimeout(() => { pending.hidden = false; }, 900);
 
-    const provider = localStorage.getItem("h27_provider") || "pollinations";
+    const provider = localStorage.getItem("h27_provider") || "groq";
     const model = localStorage.getItem("h27_model") || modelDefaults[provider];
     const apiKey = localStorage.getItem("h27_api_key") || "";
 
@@ -167,15 +221,11 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "No se pudo completar la consulta (HTTP " + response.status + ").");
       const answer = data.answer || "H27 recibió una respuesta vacía del servidor.";
-      const perspective = Boolean(data.has_perspective);
-      appendMessage("assistant", answer, data.sources || [], data.confidence === "declared_by_model" ? "" : (data.confidence || ""), perspective);
+      appendMessage("assistant", answer, data.sources || [], data.confidence === "declared_by_model" ? "" : (data.confidence || ""), Boolean(data.has_perspective));
       history.push({ role: "assistant", content: answer });
       saveHistory();
-      if (data.status === "llm_not_configured") {
-        setStatus("Falta motor LLM", "error");
-      } else {
-        setStatus("H27 activa", "active");
-      }
+      if (data.status === "llm_not_configured") setStatus("Configura Groq en ajustes", "error");
+      else setStatus("H27 activa", "active");
     } catch (error) {
       const messageText = "No pude completar la consulta. " + (error && error.message ? error.message : "Error de conexión.") + "\n\nNo asumiré que la búsqueda o el análisis se realizaron.";
       appendMessage("assistant", messageText, [], "no disponible", false);
