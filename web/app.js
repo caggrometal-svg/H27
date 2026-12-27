@@ -24,9 +24,9 @@
   try { history = JSON.parse(localStorage.getItem("h27_history") || "[]"); } catch (_) { history = []; }
 
   const modelDefaults = {
-    groq: "llama-3.3-70b-versatile",
+    groq: "openai/gpt-oss-120b",
     openrouter: "meta-llama/llama-3.3-70b-instruct:free",
-    gemini: "gemini-2.0-flash"
+    gemini: "gemini-3.8-flash"
   };
   const signupUrls = {
     groq: "https://console.groq.com/keys",

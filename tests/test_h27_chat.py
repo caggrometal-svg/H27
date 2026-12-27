@@ -30,7 +30,7 @@ def test_hola_calls_llm_without_search(monkeypatch):
     response = client.post("/chat", json={
         "message": "hola",
         "provider": "groq",
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
         "api_key": "test-key-not-real",
     })
     assert response.status_code == 200
