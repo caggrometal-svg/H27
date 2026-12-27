@@ -26,3 +26,8 @@ def test_fixed_response():
  r=response_generator.generar_respuesta("x","CONSULTA",{"status":"unavailable"},[],[],[],{"nivel":"ALTA","valor":.9})
  for h in ("HECHOS VERIFICABLES","INTERPRETACIÓN","ESPECULACIÓN","PERSPECTIVA H27","CONFIANZA","QUÉ FALTA"):assert h in r
  assert "No pude buscar. Incertidumbre ALTA." in r
+
+
+def test_unknown_is_not_assumed_corporate():
+ assert source_classifier.clasificar_url("https://unknown-example.invalid/post")["tipo"]=="DESCONOCIDA"
+ assert source_classifier.clasificar_url("https://microsoft.com/about")["tipo"]=="CORPORATIVA"
