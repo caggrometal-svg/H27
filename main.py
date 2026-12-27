@@ -19,7 +19,7 @@ SYSTEM_PROMPT = (ROOT / "system_prompt.txt").read_text(encoding="utf-8")
 PROVIDERS = {
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "default_model": "llama-3.3-70b-versatile",
+        "default_model": "openai/gpt-oss-120b",
         "label": "Groq",
     },
     "openrouter": {
