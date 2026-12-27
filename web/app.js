@@ -1,5 +1,8 @@
 (() => {
 "use strict";
+localStorage.removeItem("h27_api_key");
+localStorage.removeItem("h27_provider");
+localStorage.removeItem("h27_model");
 const API=(location.protocol==="capacitor:"||(location.hostname==="localhost"&&!location.port))?"https://h27.onrender.com":location.origin;
 const $=id=>document.getElementById(id),form=$("chat-form"),input=$("message"),conversation=$("conversation"),pending=$("pending"),send=$("send");
 let history=[];try{history=JSON.parse(localStorage.getItem("h27_history")||"[]");}catch(_){}
