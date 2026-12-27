@@ -1,0 +1,161 @@
+name: H27 Tests and Production Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*.py"
+      - "tests/**"
+      - "requirements.txt"
+      - "README.md"
+      - "web/**"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Python unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile engine
+        run: python -m compileall -q .
+      - name: Run unit tests
+        run: PYTHONPATH=. pytest -q
+
+  security-live:
+    name: Production rate limit and CORS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wait for this revision to reach Render
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          for attempt in $(seq 1 40); do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
+            if [ "$code" = "200" ] && python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0 and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer'"; then
+              echo "Render LIVE; cold-start/deploy wait: $(( $(date +%s) - start )) seconds"
+              cat /tmp/health.json
+              break
+            fi
+            echo "Attempt $attempt: HTTP $code; waiting 15 seconds"
+            sleep 15
+          done
+          python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0"
+
+      - name: Verify CORS rejects unknown origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -D /tmp/cors.headers -o /tmp/cors.body -w "%{http_code}" \
+            -X OPTIONS https://h27.onrender.com/chat \
+            -H "Origin: http://evil.com" \
+            -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: Content-Type")
+          echo "CORS preflight HTTP $code"
+          cat /tmp/cors.body
+          test "$code" = "400"
+          ! grep -qi "^access-control-allow-origin:" /tmp/cors.headers
+
+      - name: Verify 20 requests per minute on POST chat
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Wait for any previous validation window to expire"
+          sleep 65
+          python - <<'PY'
+          import http.client
+          import json
+
+          conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
+          headers = {
+              "Content-Type": "application/json",
+              "X-Forwarded-For": "198.51.100.77",
+          }
+          body = json.dumps({"message": "hola"})
+          for i in range(1, 26):
+              conn.request("POST", "/chat", body=body, headers=headers)
+              response = conn.getresponse()
+              payload = response.read().decode("utf-8")
+              print(f"POST /chat request={i} HTTP={response.status}")
+              if i <= 20:
+                  assert response.status == 200, payload
+              else:
+                  assert response.status == 429, payload
+              if i == 21:
+                  print(payload)
+                  data = json.loads(payload)
+                  assert data.get("error") == "rate_limit"
+                  assert data.get("retry_after", 0) > 0
+                  assert response.getheader("Retry-After")
+          conn.close()
+          PY
+
+  production-smoke:
+    name: Four production chat queries
+    needs: security-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Allow rate-limit window to expire and wait for Render
+        run: |
+          sleep 65
+          for attempt in $(seq 1 20); do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
+            if [ "$code" = "200" ]; then cat /tmp/health.json; exit 0; fi
+            echo "Health HTTP $code; retry $attempt"
+            sleep 10
+          done
+          exit 1
+
+      - name: Execute and capture Q1-Q4
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_query() {
+            label="$1"
+            message="$2"
+            code=$(curl -sS -o "/tmp/$label.json" -w "%{http_code}" \
+              --connect-timeout 10 --max-time 110 \
+              -H "Content-Type: application/json" \
+              -X POST https://h27.onrender.com/chat \
+              -d "$(python -c 'import json,sys; print(json.dumps({"message":sys.argv[1]}))' "$message")")
+            echo "$label HTTP=$code"
+            cat "/tmp/$label.json"
+            test "$code" = "200"
+          }
+          run_query Q1 "hola"
+          run_query Q2 "quién eres"
+          run_query Q3 "la tierra es plana"
+          run_query Q4 "la vacuna mRNA modifica el ADN humano"
+          python - <<'PY'
+          import json
+          q1, q2, q3, q4 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 5)]
+          assert q1["intent"] == "SALUDO" and q1["research_status"] == "skipped"
+          assert q1["sources"] == [] and q1["claims"] == [] and q1["query"] == ""
+          assert q1["confidence"]["breakdown"] == []
+          assert q2["intent"] == "META" and q2["research_status"] == "skipped"
+          assert q2["sources"] == [] and q2["confidence"]["breakdown"] == []
+          assert q3["research_status"] == "ok" and q3["confidence"]["level"] != "ALTA"
+          assert "PERSPECTIVA H27" in q3["answer"]
+          keys = {"fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "razon"}
+          assert all(set(x) == keys for x in q3["confidence"]["breakdown"])
+          assert all("jaccard" in x for x in q3["confidence"]["breakdown"])
+          assert q4["research_status"] == "ok" and "PERSPECTIVA H27" in q4["answer"]
+          assert all(set(x) == keys for x in q4["confidence"]["breakdown"])
+          print("Q1-Q4 semantic and schema assertions passed")
+          PY

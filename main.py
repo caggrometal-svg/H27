@@ -105,7 +105,7 @@ async def js():
 @app.get("/health")
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
-            "engine": "heuristic-python", "llm_providers": 0, "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
+            "engine": "heuristic-python", "external_model_providers": 0, "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
             "api_keys_required": False, "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
@@ -146,7 +146,7 @@ async def chat(request: ChatRequest):
             "sources": sources, "claims": claims[:16], "contradictions": conflictos[:8],
             "confidence": confianza, "research_status": resultado.get("status"),
             "research_provider": resultado.get("provider"), "engine": "heuristic-python",
-            "llm_configured": False}
+            "external_models_configured": False}
 
 
 if __name__ == "__main__":

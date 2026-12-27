@@ -16,7 +16,7 @@ function append(role,content,sources=[],confidence=null){
  if(role==="assistant"&&confidence){const d=document.createElement("details"),s=document.createElement("summary"),pre=document.createElement("pre");d.className="sources-disclosure";s.textContent="CONFIANZA · "+confidence.level+" ("+confidence.score+")";pre.className="confidence-breakdown";pre.textContent=JSON.stringify(confidence,null,2);d.append(s,pre);card.append(d);}
  conversation.append(card);card.scrollIntoView({behavior:"smooth",block:"end"});
 }
-async function health(){status("Comprobando motor propio...","");try{const r=await fetch(API+"/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status(d.engine==="heuristic-python"?"MOTOR PROPIO ACTIVO · SIN LLM":"H27 activa","active");}catch(_){status("Servidor no disponible","error");}}
+async function health(){status("Comprobando motor propio...","");try{const r=await fetch(API+"/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status(d.engine==="heuristic-python"?"MOTOR PROPIO ACTIVO · SIN MODELOS EXTERNOS":"H27 activa","active");}catch(_){status("Servidor no disponible","error");}}
 $("settings-open")?.addEventListener("click",()=>{const el=$("engine-info");if(el)el.hidden=!el.hidden;});
 form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message||send.disabled)return;append("user",message);history.push({role:"user",content:message});save();input.value="";input.style.height="auto";send.disabled=true;pending.hidden=false;status("Analizando con reglas explícitas...","");
 try{
