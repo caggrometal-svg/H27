@@ -75,8 +75,8 @@ def _field(obj, name: str, default=None):
 
 def _is_small_talk(query: str) -> bool:
     text = re.sub(r"[¿?¡!]", " ", query.lower())
-    text = re.sub(r"[^\\wáéíóúüñ ]", " ", text, flags=re.UNICODE)
-    text = re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"[^\wáéíóúüñ ]", " ", text, flags=re.UNICODE)
+    text = re.sub(r"\s+", " ", text).strip()
     patterns = [
         r"^(hola|holi|buenas|buen día|buenos días|buenas tardes|buenas noches|hey|hi|hello|qué tal|como estas|cómo estás)$",
         r"^(gracias|muchas gracias|vale|ok|okay|listo|entiendo|perfecto|adios|adiós|hasta luego)$",
