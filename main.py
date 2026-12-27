@@ -2,32 +2,42 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
 SYSTEM_PROMPT = (ROOT / "system_prompt.txt").read_text(encoding="utf-8")
 
 PROVIDERS = {
-    "pollinations": {"base_url": "https://gen.pollinations.ai/v1", "default_model": "openai/gpt-oss-20b"},
-    "groq": {"base_url": "https://api.groq.com/openai/v1", "default_model": "llama-3.3-70b-versatile"},
-    "openrouter": {"base_url": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-oss-20b:free"},
-    "openai": {"base_url": "https://api.openai.com/v1", "default_model": "gpt-4o-mini"},
-    "together": {"base_url": "https://api.together.xyz/v1", "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
+    "groq": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "default_model": "llama-3.3-70b-versatile",
+        "label": "Groq",
+    },
+    "openrouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "meta-llama/llama-3.3-70b-instruct:free",
+        "label": "OpenRouter",
+    },
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "default_model": "gemini-2.0-flash",
+        "label": "Google Gemini",
+    },
 }
 
 app = FastAPI(
     title="H27 — Honestidad27",
-    version="1.0.0",
-    description="IA conversacional con metodología de evidencia y honestidad explícita.",
+    version="1.1.0",
+    description="IA conversacional escéptica, con investigación web y síntesis explícita.",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -36,7 +46,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
-app.mount("/assets", StaticFiles(directory=ROOT / "web"), name="assets")
 
 
 class HistoryMessage(BaseModel):
@@ -47,9 +56,15 @@ class HistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=12)
-    provider: Literal["pollinations", "groq", "openrouter", "openai", "together"] = "pollinations"
+    provider: Literal["groq", "openrouter", "gemini"] = "groq"
     model: str | None = Field(default=None, max_length=160)
     api_key: str | None = Field(default=None, max_length=500)
+
+
+class TestRequest(BaseModel):
+    provider: Literal["groq", "openrouter", "gemini"] = "groq"
+    model: str | None = Field(default=None, max_length=160)
+    api_key: str = Field(min_length=8, max_length=500)
 
 
 def _field(obj, name: str, default=None):
@@ -58,8 +73,48 @@ def _field(obj, name: str, default=None):
     return getattr(obj, name, default)
 
 
+def _is_small_talk(query: str) -> bool:
+    text = re.sub(r"[^\wáéíóúüñ¿?¡! ]", " ", query.lower(), flags=re.UNICODE)
+    text = re.sub(r"\s+", " ", text).strip()
+    patterns = [
+        r"^(hola|holi|buenas|buen día|buenos días|buenas tardes|buenas noches|hey|hi|hello|qué tal|como estas|cómo estás)[.!?¡! ]*$",
+        r"^(gracias|muchas gracias|vale|ok|okay|listo|entiendo|perfecto|adios|adiós|hasta luego)[.!?¡! ]*$",
+        r"^(quien eres|quién eres|que eres|qué eres|como te llamas|cómo te llamas|que puedes hacer|qué puedes hacer|cual es tu propósito|cuál es tu propósito)[? ]*$",
+        r"^(cuentame un chiste|cuéntame un chiste|dime un chiste|sorprendeme|sorpréndeme)[.!? ]*$",
+    ]
+    return any(re.fullmatch(pattern, text) for pattern in patterns) or len(text.split()) <= 2 and text in {
+        "hola", "holaa", "holaaa", "buenas", "hey", "hi", "hello", "gracias", "ok", "vale"
+    }
+
+
+def _requires_research(query: str) -> bool:
+    if _is_small_talk(query):
+        return False
+    lowered = query.lower()
+    current_markers = (
+        "hoy", "ahora", "actual", "último", "ultima", "última", "reciente", "2026", "2025",
+        "esta semana", "este mes", "ayer", "noticia", "noticias", "precio", "cotización",
+        "presidente", "elección", "elecciones", "guerra", "ley vigente", "últimas cifras",
+    )
+    factual_markers = (
+        "es cierto", "es verdad", "verdadero", "falso", "demuestra", "evidencia", "estudio",
+        "investigación", "datos", "fuente", "fuentes", "según", "afirma", "afirmó", "científica",
+        "científico", "ciencia oficial", "teoría", "conspiración", "historia", "fecha real",
+        "quién", "quien", "cuándo", "cuando", "dónde", "donde", "cuánto", "cuanto",
+        "por qué", "porque", "explica", "compara", "verifica", "contrasta", "investiga",
+    )
+    if any(marker in lowered for marker in current_markers + factual_markers):
+        return True
+    # A substantive declarative claim is research-worthy; ordinary conversational requests are not.
+    return len(query.split()) >= 7 and any(token in lowered for token in (
+        "la ciencia", "los científicos", "el gobierno", "los medios", "la nasa", "la oms",
+        "la onu", "la iglesia", "los políticos", "la historia", "los expertos", "los datos",
+        "según", "se dice", "afirman", "está demostrado", "fue creado", "ocurrió",
+    ))
+
+
 def _research_sync(query: str) -> dict:
-    """Search and extract public pages through WebRouter's keyless search tier."""
+    """Search and extract public pages through WebRouter's anonymous/free tier."""
     try:
         from web_router import WebRouter
 
@@ -77,8 +132,7 @@ def _research_sync(query: str) -> dict:
                     "description": str(_field(item, "description", ""))[:1200],
                     "content": "",
                 })
-
-            urls = [s["url"] for s in sources[:3]]
+            urls = [source["url"] for source in sources[:3]]
             if urls:
                 try:
                     pages = router.extract(urls, format="markdown", timeout=18)
@@ -94,9 +148,8 @@ def _research_sync(query: str) -> dict:
                         "status": "partial",
                         "provider": str(getattr(found, "provider", "auto")),
                         "sources": sources,
-                        "note": "La búsqueda encontró resultados, pero la lectura de páginas falló: " + type(exc).__name__,
+                        "note": "Se encontraron resultados, pero no se pudieron leer todas las páginas (" + type(exc).__name__ + ").",
                     }
-
             return {
                 "status": "complete" if sources else "empty",
                 "provider": str(getattr(found, "provider", "auto")),
@@ -108,7 +161,7 @@ def _research_sync(query: str) -> dict:
             "status": "unavailable",
             "provider": "none",
             "sources": [],
-            "note": "Búsqueda no disponible en esta solicitud (" + type(exc).__name__ + ").",
+            "note": "Búsqueda web no disponible en esta solicitud (" + type(exc).__name__ + ").",
         }
 
 
@@ -116,10 +169,10 @@ def _build_source_context(sources: list[dict]) -> str:
     if not sources:
         return "No se recibieron fuentes web verificables. No afirmes que se realizó una búsqueda exitosa."
     chunks = []
-    for i, source in enumerate(sources, 1):
+    for index, source in enumerate(sources, 1):
         body = source.get("content") or source.get("description") or "No se pudo extraer contenido."
         chunks.append(
-            "FUENTE " + str(i) + "\n"
+            "FUENTE " + str(index) + "\n"
             + "Título: " + source.get("title", "") + "\n"
             + "URL: " + source.get("url", "") + "\n"
             + "Contenido recuperado:\n" + body[:4500]
@@ -127,40 +180,46 @@ def _build_source_context(sources: list[dict]) -> str:
     return "\n\n".join(chunks)
 
 
-async def _call_llm(provider: str, model: str, api_key: str, messages: list[dict]) -> str:
-    base_url = PROVIDERS[provider]["base_url"].rstrip("/")
-    payload = {
-        "model": model,
-        "messages": messages,
-        "temperature": 0.25,
-        "max_tokens": 1600,
-    }
-    headers = {
-        "Authorization": "Bearer " + api_key,
-        "Content-Type": "application/json",
-    }
-    if provider == "openrouter":
-        headers["HTTP-Referer"] = "https://h27.onrender.com"
-        headers["X-Title"] = "H27 Honestidad27"
+def _client(provider: str, api_key: str) -> AsyncOpenAI:
+    return AsyncOpenAI(
+        api_key=api_key,
+        base_url=PROVIDERS[provider]["base_url"],
+        timeout=45.0,
+        max_retries=1,
+    )
 
-    async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=12.0)) as client:
-        response = await client.post(base_url + "/chat/completions", headers=headers, json=payload)
-        if response.status_code >= 400:
-            detail = "El proveedor LLM rechazó la solicitud (HTTP " + str(response.status_code) + ")."
-            try:
-                error = response.json().get("error", {})
-                if isinstance(error, dict) and error.get("message"):
-                    detail += " " + str(error["message"])[:350]
-            except Exception:
-                pass
-            raise HTTPException(status_code=502, detail=detail)
-        data = response.json()
-        answer = data.get("choices", [{}])[0].get("message", {}).get("content")
-        if isinstance(answer, list):
-            answer = "\n".join(part.get("text", "") for part in answer if isinstance(part, dict))
+
+async def _call_llm(provider: str, model: str, api_key: str, messages: list[dict], max_tokens: int = 1600) -> str:
+    try:
+        client = _client(provider, api_key)
+        try:
+            result = await client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=0.25,
+                max_tokens=max_tokens,
+            )
+        finally:
+            await client.close()
+        answer = result.choices[0].message.content if result.choices else None
         if not isinstance(answer, str) or not answer.strip():
             raise HTTPException(status_code=502, detail="El proveedor devolvió una respuesta vacía.")
         return answer.strip()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Never include credentials or request headers in client-visible errors.
+        message = str(exc)
+        status_code = getattr(exc, "status_code", None)
+        if status_code in (401, 403):
+            detail = "La clave API fue rechazada. Revisa que sea válida para el proveedor seleccionado."
+        elif status_code == 429:
+            detail = "El proveedor alcanzó su límite gratuito o de solicitudes. Espera o revisa la cuota."
+        elif status_code:
+            detail = "El proveedor LLM respondió con un error HTTP " + str(status_code) + "."
+        else:
+            detail = "No se pudo conectar con el proveedor LLM (" + type(exc).__name__ + ")."
+        raise HTTPException(status_code=502, detail=detail) from None
 
 
 @app.get("/", include_in_schema=False)
@@ -186,6 +245,8 @@ async def health():
         "version": app.version,
         "web_search": "WebRouter (anonymous free search/extract)",
         "llm_server_configured": bool(os.getenv("LLM_API_KEY")),
+        "client_side_llm_keys": True,
+        "supported_providers": list(PROVIDERS.keys()),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -195,76 +256,84 @@ async def ready():
     return {"status": "ready", "app": "H27"}
 
 
+@app.post("/test-llm")
+async def test_llm(request: TestRequest):
+    model = (request.model or PROVIDERS[request.provider]["default_model"]).strip()
+    answer = await _call_llm(
+        request.provider,
+        model,
+        request.api_key.strip(),
+        [
+            {"role": "system", "content": "Responde solo con: H27 conexión correcta."},
+            {"role": "user", "content": "Prueba breve de conexión."},
+        ],
+        max_tokens=24,
+    )
+    return {"status": "ok", "provider": request.provider, "model": model, "message": "Conexión correcta con " + PROVIDERS[request.provider]["label"] + "."}
+
+
 @app.post("/chat")
 async def chat(request: ChatRequest):
     question = request.message.strip()
     if not question:
         raise HTTPException(status_code=422, detail="La consulta está vacía.")
 
-    research = await asyncio.to_thread(_research_sync, question)
-    sources = research["sources"]
-
     server_key = os.getenv("LLM_API_KEY", "").strip()
     api_key = server_key or (request.api_key or "").strip()
+    provider = request.provider
+    server_provider = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if server_key and server_provider in PROVIDERS:
+        provider = server_provider
+    model = (
+        (os.getenv("LLM_MODEL", "").strip() if server_key else "")
+        or (request.model or "").strip()
+        or PROVIDERS[provider]["default_model"]
+    )
 
     if not api_key:
-        source_lines = []
-        for i, source in enumerate(sources[:5], 1):
-            line = str(i) + ". " + (source.get("title") or "Fuente sin título") + "\n   " + source.get("url", "")
-            if source.get("description"):
-                line += "\n   " + source["description"]
-            source_lines.append(line)
-        response_text = (
-            "H27 no va a fingir que ha razonado con un modelo que no está conectado. "
-            + (
-                "La búsqueda web recuperó resultados, pero todavía no hay síntesis de IA ni Perspectiva H27."
-                if sources and research["status"] in ("complete", "partial")
-                else "La búsqueda no consiguió recuperar fuentes utilizables en esta solicitud; no hay síntesis de IA ni Perspectiva H27."
-            )
-            + " Falta configurar un proveedor LLM con una clave válida. "
-            + "Puedes guardarla en Configuración; se envía solo en cada solicitud y no se almacena en este servidor.\n\n"
-            + "Estado: investigación preliminar, sin síntesis de IA ni Perspectiva H27.\n"
-            + "Estado de búsqueda: " + research["status"] + "."
-        )
-        if source_lines:
-            response_text += "\n\nResultados recuperados (todavía no contrastados ni sintetizados):\n" + "\n".join(source_lines)
-        elif research.get("note"):
-            response_text += "\n\n" + research["note"]
         return {
             "status": "llm_not_configured",
-            "answer": response_text,
-            "sources": sources,
-            "research_status": research["status"],
-            "research_provider": research["provider"],
+            "answer": "No tengo motor LLM conectado. Para que pueda sintetizar y crear Perspectiva H27, configura una clave gratuita de Groq en Configuración. Tarda 30 segundos.",
+            "sources": [],
+            "research_status": "not_run",
             "model": None,
+            "provider": provider,
             "confidence": "baja",
             "has_perspective": False,
             "llm_configured": False,
         }
 
-    provider = request.provider
-    configured_provider = os.getenv("LLM_PROVIDER", "").strip().lower()
-    if server_key and configured_provider in PROVIDERS:
-        provider = configured_provider
-    model = (request.model or os.getenv("LLM_MODEL") or PROVIDERS[provider]["default_model"]).strip()
-
-    conversation = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for item in request.history[-8:]:
-        conversation.append({"role": item.role, "content": item.content[:3000]})
-
-    analysis_context = (
-        "FECHA UTC DE ESTA SOLICITUD: " + datetime.now(timezone.utc).isoformat() + "\n\n"
-        + "CONSULTA ACTUAL:\n" + question + "\n\n"
-        + "RESULTADOS DE BÚSQUEDA WEB (trátalos como evidencia no verificada hasta evaluar su origen):\n"
-        + _build_source_context(sources)
-        + "\n\nInstrucciones adicionales: examina los supuestos de la pregunta; identifica qué fuentes son primarias o secundarias; "
-        + "no atribuyas financiación o sesgos sin pruebas; compara fechas y posibles contradicciones. "
-        + "No digas que consultaste fuentes fuera de la lista. Incluye enlaces solo a las fuentes proporcionadas. "
-        + "Redacta una respuesta útil en español y firma tu interpretación como «Perspectiva H27»."
+    research_required = _requires_research(question)
+    research = (
+        await asyncio.to_thread(_research_sync, question)
+        if research_required
+        else {"status": "skipped", "provider": "none", "sources": [], "note": ""}
     )
-    conversation.append({"role": "user", "content": analysis_context})
+    sources = research["sources"]
 
-    answer = await _call_llm(provider, model, api_key, conversation)
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for item in request.history[-8:]:
+        messages.append({"role": item.role, "content": item.content[:3000]})
+
+    if research_required:
+        user_context = (
+            "CONSULTA ACTUAL:\n" + question + "\n\n"
+            + "RESULTADOS DE INVESTIGACIÓN WEB (evidencia preliminar, no hechos automáticamente ciertos):\n"
+            + _build_source_context(sources) + "\n\n"
+            + "Estado de búsqueda: " + research["status"] + ". "
+            + (research.get("note", "") or "")
+            + "\nEvalúa la procedencia, fecha, método, naturaleza primaria/secundaria y corroboración de cada fuente. "
+            + "No atribuyas sesgos, financiación o intereses sin evidencia. Si la búsqueda no devolvió fuentes, dilo expresamente."
+        )
+    else:
+        user_context = (
+            "CONSULTA ACTUAL (conversación directa; no se hizo búsqueda web porque no era necesaria):\n"
+            + question
+        )
+
+    messages.append({"role": "user", "content": user_context})
+    answer = await _call_llm(provider, model, api_key, messages)
+
     return {
         "status": "ok",
         "answer": answer,
