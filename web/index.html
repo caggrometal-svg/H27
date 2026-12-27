@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090b0d">
-  <meta name="description" content="H27 — Honestidad27. Inteligencia conversacional escéptica y basada en evidencia.">
+  <meta name="description" content="H27 — Honestidad27. Motor de análisis escéptico propio, auditable y sin modelos externos.">
   <title>H27 — Honestidad27</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -20,9 +20,7 @@
       </div>
       <div class="header-actions">
         <div class="status" id="status"><span class="status-dot"></span><span id="status-text">Conectando...</span></div>
-        <button class="icon-button" id="settings-open" type="button" aria-label="Configuración" title="Configuración">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.1 1.9-1.4-.5a7.9 7.9 0 0 1-1.5.9l-.2 1.5h-2.2l-.4-1.5a7.5 7.5 0 0 1-1.7 0l-.9 1.3-1.9-1.1.5-1.4a7.9 7.9 0 0 1-.9-1.5l-1.5-.2v-2.2l1.5-.4a7.5 7.5 0 0 1 0-1.7l-1.3-.9 1.1-1.9 1.4.5a7.9 7.9 0 0 1 1.5-.9l.2-1.5h2.2l.4 1.5a7.5 7.5 0 0 1 1.7 0l.9-1.3 1.9 1.1-.5 1.4a7.9 7.9 0 0 1 .9 1.5l1.5.2v2.2l-1.5.4a7.5 7.5 0 0 1 0 1.7Z"/></svg>
-        </button>
+        <span class="engine-tag">MOTOR PYTHON · SIN LLM</span>
       </div>
     </header>
 
@@ -30,7 +28,7 @@
       <section class="intro" id="intro">
         <div class="eyebrow">SISTEMA DE ANÁLISIS</div>
         <h1>No busco darte la razón.<br><span>Busco qué es cierto.</span></h1>
-        <p>Plantea una afirmación, una duda o una teoría. H27 buscará evidencia, contrastará fuentes y separará los hechos de las interpretaciones.</p>
+        <p>Plantea una afirmación o una duda. H27 aplica reglas heurísticas transparentes, clasifica fuentes y separa hechos, interpretación e incertidumbre.</p>
         <div class="principles">
           <span>01 / Hechos verificables</span>
           <span>02 / Interpretación crítica</span>
@@ -41,7 +39,7 @@
       <section class="conversation" id="conversation" aria-live="polite" aria-label="Conversación">
         <div class="welcome-note" id="welcome-note">
           <div class="welcome-rule"></div>
-          <p>H27 está preparada para analizar. No inventará una conclusión cuando la evidencia o el motor de IA no alcancen.</p>
+          <p>H27 opera con código auditable. No utiliza proveedores LLM ni requiere claves API.</p>
         </div>
       </section>
       <div class="pending" id="pending" hidden><span class="loader"></span><span>H27 está despertando...</span></div>
@@ -58,39 +56,7 @@
     </main>
   </div>
 
-  <div class="modal-backdrop" id="settings-modal" hidden>
-    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="settings-heading">
-        <div><div class="eyebrow">CONFIGURACIÓN LOCAL</div><h2 id="settings-title">Motor de inteligencia</h2></div>
-        <button class="icon-button" id="settings-close" type="button" aria-label="Cerrar">×</button>
-      </div>
-      <p class="settings-copy">Configura una clave gratuita de Groq, OpenRouter o Google Gemini. La clave se conserva solo en este navegador.</p>
-      <label for="provider">Proveedor LLM</label>
-      <select id="provider">
-        <option value="groq">Groq — recomendado</option>
-        <option value="openrouter">OpenRouter — modelos gratuitos</option>
-        <option value="gemini">Google Gemini — cuota gratuita</option>
-      </select>
-      <label for="model">Modelo</label>
-      <input id="model" type="text" autocomplete="off" value="openai/gpt-oss-120b">
-      <label for="api-key">API key</label>
-      <input id="api-key" type="password" autocomplete="off" placeholder="Clave gratuita: https://console.groq.com/keys">
-      <div class="signup-links">
-        Obtener clave:
-        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq</a> ·
-        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a> ·
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini</a>
-      </div>
-      <div class="security-note">La clave se guarda en localStorage de este dispositivo y se envía al servidor H27 por HTTPS solo al consultar o probar conexión. No se guarda en Render ni en una base de datos de H27. No compartas la clave.</div>
-      <div id="test-status" class="test-status" role="status" aria-live="polite"></div>
-      <div class="settings-actions">
-        <button class="secondary-button" id="settings-cancel" type="button">CANCELAR</button>
-        <button class="secondary-button" id="settings-test" type="button">PROBAR CONEXIÓN</button>
-        <button class="primary-button" id="settings-save" type="button">GUARDAR</button>
-      </div>
-      <p class="settings-footnote">Búsqueda: WebRouter, capa gratuita anónima. Inferencia: límites y disponibilidad dependen del proveedor.</p>
-    </section>
-  </div>
+  <section id="engine-info" class="welcome-note" hidden><p>Motor heurístico propio. No se almacenan claves de IA ni se envían consultas a proveedores LLM.</p></section>
   <script src="/app.js" defer></script>
 </body>
 </html>
