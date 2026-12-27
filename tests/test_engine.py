@@ -20,12 +20,13 @@ def test_claims_contradictions():
  assert contradiction_detector.detectar_contradicciones(a+b)
 
 def test_confidence():
- assert confidence_scorer.puntuar_confianza([],[],[])=={"valor":.3,"nivel":"BAJA"}
+ result=confidence_scorer.puntuar_confianza([],[],[])
+ assert result["score"]==.25 and result["level"]=="BAJA" and result["breakdown"]==[]
 
 def test_fixed_response():
- r=response_generator.generar_respuesta("x","CONSULTA",{"status":"unavailable"},[],[],[],{"nivel":"ALTA","valor":.9})
+ r=response_generator.generar_respuesta("x","CONSULTA",{"status":"unavailable"},[],[],[],{"level":"ALTA","score":.9})
  for h in ("HECHOS VERIFICABLES","INTERPRETACIÓN","ESPECULACIÓN","PERSPECTIVA H27","CONFIANZA","QUÉ FALTA"):assert h in r
- assert "No pude buscar. Incertidumbre ALTA." in r
+ assert "No pude buscar en fuentes externas tras 2 intentos. Incertidumbre: ALTA." in r
 
 
 def test_unknown_is_not_assumed_corporate():

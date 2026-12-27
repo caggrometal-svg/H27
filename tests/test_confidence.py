@@ -1,0 +1,60 @@
+import confidence_scorer
+
+
+def test_official_source_no_alignment_does_not_add():
+    principal = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango"
+    sources = [{"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
+                "snippet": "alpha"}]
+    result = confidence_scorer.puntuar_confianza([], sources, [], claim_principal=principal)
+    assert result["breakdown"][0]["jaccard"] == 0.05
+    assert result["breakdown"][0]["aplica"] is False
+    assert result["breakdown"][0]["aporte"] == 0.0
+
+
+def test_official_source_with_alignment_adds():
+    sources = [{"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
+                "snippet": "alpha bravo charlie delta"}]
+    result = confidence_scorer.puntuar_confianza([], sources, [],
+                                                  claim_principal="alpha bravo charlie delta echo")
+    assert result["breakdown"][0]["jaccard"] > 0.15
+    assert result["breakdown"][0]["aplica"] is True
+    assert result["breakdown"][0]["aporte"] == 0.15
+
+
+def test_contradiction_with_strong_source_penalizes():
+    sources = [
+        {"url": "https://a.gov/a", "tipo": "OFICIAL", "peso": 1.0,
+         "snippet": "vaccine evidence supports efficacy"},
+        {"url": "https://b.gov/b", "tipo": "OFICIAL", "peso": 0.9,
+         "snippet": "vaccine evidence rejects efficacy"},
+    ]
+    contradiction = [{"fuente_a": "https://a.gov/a", "fuente_b": "https://b.gov/b"}]
+    result = confidence_scorer.puntuar_confianza([], sources, contradiction,
+                                                  claim_principal="vaccine evidence efficacy")
+    assert result["contradicciones_aplicadas"] == 1
+    assert result["score"] == 0.65
+
+
+def test_empty_search_penalizes():
+    result = confidence_scorer.puntuar_confianza([], [], [])
+    assert result["score"] == 0.25
+    assert result["level"] == "BAJA"
+    assert result["breakdown"] == []
+
+
+def test_breakdown_reflects_every_source():
+    sources = [{"url": f"https://source{i}.gov/item", "tipo": "OFICIAL", "peso": 1.0,
+                "snippet": "claim matching evidence"} for i in range(5)]
+    result = confidence_scorer.puntuar_confianza([], sources, [],
+                                                  claim_principal="claim matching evidence")
+    assert len(result["breakdown"]) == 5
+
+
+def test_breakdown_schema_strict():
+    source = {"url": "https://source.gov/item", "tipo": "OFICIAL", "peso": 1.0,
+              "snippet": "claim matching evidence"}
+    result = confidence_scorer.puntuar_confianza([], [source], [],
+                                                  claim_principal="claim matching evidence")
+    assert set(result["breakdown"][0]) == {
+        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "razon"
+    }
