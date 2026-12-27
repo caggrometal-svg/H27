@@ -1,10 +1,101 @@
-"""Puntuación transparente, acotada entre cero y uno."""
-def puntuar_confianza(claims,fuentes,contradicciones):
- s=.5
- s+=.1*sum(1 for f in fuentes if f.get("tipo") in {"PRIMARIA","OFICIAL"})
- if contradicciones:s-=.15
- tipos=[f.get("tipo") for f in fuentes]
- if tipos and all(t=="ALTERNATIVA" for t in tipos) and not any(t in {"PRIMARIA","OFICIAL"} for t in tipos):s-=.1
- if not fuentes:s-=.2
- s=max(0.,min(1.,s)); nivel="BAJA" if s<.35 else "MEDIA" if s<=.70 else "ALTA"
- return {"valor":round(s,2),"nivel":nivel}
+"""Scoring transparente con alineación léxica Jaccard; no confunde dominio con evidencia."""
+from query_builder import construir_query
+
+UMBRAL_ALINEACION = 0.15
+
+
+def _terminos(texto):
+    return set(construir_query(str(texto or ""), top_n=100).split())
+
+
+def _jaccard(a, b):
+    ta, tb = _terminos(a), _terminos(b)
+    union = ta | tb
+    return len(ta & tb) / len(union) if union else 0.0
+
+
+def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
+    """Devuelve score, level y trazabilidad por cada fuente recuperada.
+
+    El texto de cada fuente procede de su título/snippet y de los claims
+    extraídos asociados a su URL. claim_principal debe ser la consulta original.
+    """
+    fuentes = list(fuentes or [])
+    claims = list(claims or [])
+    contradicciones = list(contradicciones or [])
+    total = len(fuentes)
+    if total == 0:
+        return {
+            "score": 0.25, "level": "BAJA", "breakdown": [],
+            "contradicciones_aplicadas": 0, "fuentes_totales": 0,
+            "fuentes_alineadas": 0, "fuentes_descartadas": 0,
+        }
+
+    principal = claim_principal or (claims[0].get("texto", "") if claims else "")
+    claims_por_fuente = {}
+    for claim in claims:
+        url = claim.get("fuente")
+        if url:
+            claims_por_fuente.setdefault(url, []).append(str(claim.get("texto", "")))
+
+    breakdown = []
+    alineadas = []
+    score = 0.5
+    aportes_bajos = 0
+    pesos_por_url = {f.get("url", ""): float(f.get("peso", 0.0) or 0.0) for f in fuentes}
+
+    for fuente in fuentes:
+        url = str(fuente.get("url", ""))
+        tipo = str(fuente.get("tipo", "DESCONOCIDA"))
+        peso = float(fuente.get("peso", 0.0) or 0.0)
+        contenido = " ".join(
+            [str(fuente.get("title", "")), str(fuente.get("snippet", ""))]
+            + claims_por_fuente.get(url, [])
+        )
+        j = _jaccard(principal, contenido)
+        alineada = j >= UMBRAL_ALINEACION
+        aporte = 0.0
+        if alineada:
+            alineadas.append(fuente)
+            if peso > 0.7:
+                aporte = 0.15
+            elif 0.5 <= peso <= 0.7:
+                aporte = 0.10
+            elif 0.3 <= peso < 0.5 and aportes_bajos < 2:
+                aporte = 0.05
+                aportes_bajos += 1
+            score += aporte
+            razon = f"alineacion_ok: jaccard {j:.3f} >= {UMBRAL_ALINEACION}"
+        else:
+            razon = f"sin_alineacion: jaccard {j:.3f} < {UMBRAL_ALINEACION}"
+        breakdown.append({
+            "fuente": url, "tipo": tipo, "peso": peso,
+            "jaccard": round(j, 3), "aporte": round(aporte, 3),
+            "aplica": aporte > 0.0, "razon": razon,
+        })
+
+    contradicciones_aplicadas = 0
+    for contradiccion in contradicciones:
+        urls = {
+            contradiccion.get("fuente_a"),
+            contradiccion.get("fuente_b"),
+            (contradiccion.get("claim_a") or {}).get("fuente"),
+            (contradiccion.get("claim_b") or {}).get("fuente"),
+        }
+        if any(pesos_por_url.get(url, 0.0) > 0.7 for url in urls if url):
+            contradicciones_aplicadas += 1
+    score -= 0.15 * contradicciones_aplicadas
+
+    if not alineadas:
+        score -= 0.25
+    elif all(f.get("tipo", "DESCONOCIDA") in {"ALTERNATIVA", "DESCONOCIDA"} for f in alineadas):
+        score -= 0.10
+
+    score = max(0.0, min(1.0, score))
+    level = "BAJA" if score < 0.35 else "MEDIA" if score <= 0.70 else "ALTA"
+    return {
+        "score": round(score, 2), "level": level, "breakdown": breakdown,
+        "contradicciones_aplicadas": contradicciones_aplicadas,
+        "fuentes_totales": total, "fuentes_alineadas": len(alineadas),
+        "fuentes_descartadas": total - len(alineadas),
+    }
