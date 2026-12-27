@@ -108,3 +108,18 @@ h2 { font-size: 22px; font-weight: 550; margin: 9px 0 0; letter-spacing: -.5px; 
 @media (max-height: 720px) and (min-width: 621px) {
   .intro { padding-top: 35px; }
 }
+
+.sources-disclosure { margin: 15px 0 0 14px; color: var(--muted); font-size: 10px; }
+.sources-disclosure summary { cursor: pointer; color: #9aaca8; letter-spacing: .5px; }
+.sources-disclosure[open] summary { margin-bottom: 10px; }
+.signup-links { margin-top: 10px; color: #8d999e; font-size: 10px; }
+.signup-links a { color: var(--accent-strong); text-decoration: none; margin: 0 3px; }
+.signup-links a:hover { text-decoration: underline; }
+.test-status { min-height: 18px; margin-top: 13px; font-size: 10px; line-height: 1.5; color: var(--muted); }
+.test-status.success { color: var(--accent-strong); }
+.test-status.error { color: var(--danger); }
+#settings-test:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 420px) {
+  .settings-actions { flex-wrap: wrap; }
+  .settings-actions button { flex: 1 1 auto; }
+}
