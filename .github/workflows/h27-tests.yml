@@ -31,4 +31,4 @@ jobs:
       - name: Compile backend
         run: python -m compileall -q main.py tests
       - name: Test search classification and LLM routes
-        run: pytest -q
+        run: PYTHONPATH=. pytest -q
