@@ -74,18 +74,23 @@ def _field(obj, name: str, default=None):
 
 
 def _is_small_talk(query: str) -> bool:
-    text = re.sub(r"[^\wáéíóúüñ¿?¡! ]", " ", query.lower(), flags=re.UNICODE)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"[¿?¡!]", " ", query.lower())
+    text = re.sub(r"[^\\wáéíóúüñ ]", " ", text, flags=re.UNICODE)
+    text = re.sub(r"\\s+", " ", text).strip()
     patterns = [
-        r"^(hola|holi|buenas|buen día|buenos días|buenas tardes|buenas noches|hey|hi|hello|qué tal|como estas|cómo estás)[.!?¡! ]*$",
-        r"^(gracias|muchas gracias|vale|ok|okay|listo|entiendo|perfecto|adios|adiós|hasta luego)[.!?¡! ]*$",
-        r"^(quien eres|quién eres|que eres|qué eres|como te llamas|cómo te llamas|que puedes hacer|qué puedes hacer|cual es tu propósito|cuál es tu propósito)[? ]*$",
-        r"^(cuentame un chiste|cuéntame un chiste|dime un chiste|sorprendeme|sorpréndeme)[.!? ]*$",
+        r"^(hola|holi|buenas|buen día|buenos días|buenas tardes|buenas noches|hey|hi|hello|qué tal|como estas|cómo estás)$",
+        r"^(gracias|muchas gracias|vale|ok|okay|listo|entiendo|perfecto|adios|adiós|hasta luego)$",
+        r"^(quien eres|quién eres|que eres|qué eres|como te llamas|cómo te llamas|que puedes hacer|qué puedes hacer|cual es tu propósito|cuál es tu propósito)$",
+        r"^(cuentame un chiste|cuéntame un chiste|dime un chiste|sorprendeme|sorpréndeme)$",
     ]
-    return any(re.fullmatch(pattern, text) for pattern in patterns) or len(text.split()) <= 2 and text in {
-        "hola", "holaa", "holaaa", "buenas", "hey", "hi", "hello", "gracias", "ok", "vale"
-    }
-
+    words = text.split()
+    first_word = words[0] if words else ""
+    short_greetings = {"hola", "holaa", "holaaa", "buenas", "hey", "hi", "hello", "holi"}
+    return (
+        any(re.fullmatch(pattern, text) for pattern in patterns)
+        or (len(words) <= 4 and first_word in short_greetings)
+        or (len(words) <= 2 and text in {"gracias", "ok", "vale"})
+    )
 
 def _requires_research(query: str) -> bool:
     if _is_small_talk(query):
