@@ -3,7 +3,7 @@ import re
 from itertools import combinations
 NEG={"no","nunca","ningun","ninguno","ninguna","not","never","none","neither"}
 ANTI=[({"aumenta","increase","sube","crece"},{"disminuye","decrease","baja","cae"}),({"apoya","supports","confirma"},{"rechaza","refuta","denies","contradice"})]
-def toks(s):return set(re.findall(r"[a-záéíóúñü]{3,}",s.lower()))
+def toks(s):return set(re.findall(r"[a-záéíóúñü]{2,}",s.lower()))
 def opuestos(a,b):
  x,y=toks(a),toks(b)
  if bool(x&NEG)!=bool(y&NEG):return True
