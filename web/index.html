@@ -64,25 +64,31 @@
         <div><div class="eyebrow">CONFIGURACIÓN LOCAL</div><h2 id="settings-title">Motor de inteligencia</h2></div>
         <button class="icon-button" id="settings-close" type="button" aria-label="Cerrar">×</button>
       </div>
-      <p class="settings-copy">La búsqueda web funciona sin clave. Para generar análisis conversacional necesitas una clave de un proveedor compatible. Puedes usar un plan gratuito sujeto a sus límites.</p>
-      <label for="provider">Proveedor</label>
+      <p class="settings-copy">Configura una clave gratuita de Groq, OpenRouter o Google Gemini. La clave se conserva solo en este navegador.</p>
+      <label for="provider">Proveedor LLM</label>
       <select id="provider">
-        <option value="pollinations">Pollinations</option>
-        <option value="groq">Groq</option>
-        <option value="openrouter">OpenRouter</option>
-        <option value="openai">OpenAI</option>
-        <option value="together">Together AI</option>
+        <option value="groq">Groq — recomendado</option>
+        <option value="openrouter">OpenRouter — modelos gratuitos</option>
+        <option value="gemini">Google Gemini — cuota gratuita</option>
       </select>
       <label for="model">Modelo</label>
-      <input id="model" type="text" autocomplete="off" value="openai/gpt-oss-20b">
-      <label for="api-key">Clave API</label>
-      <input id="api-key" type="password" autocomplete="off" placeholder="Pega aquí tu clave privada">
-      <div class="security-note">La clave se guarda únicamente en el almacenamiento de este dispositivo y se envía al servidor H27 por HTTPS en cada consulta. H27 no la escribe en su base de datos ni en sus registros. No uses una clave que no estés autorizado a utilizar.</div>
+      <input id="model" type="text" autocomplete="off" value="llama-3.3-70b-versatile">
+      <label for="api-key">API key</label>
+      <input id="api-key" type="password" autocomplete="off" placeholder="Clave gratuita: https://console.groq.com/keys">
+      <div class="signup-links">
+        Obtener clave:
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq</a> ·
+        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a> ·
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini</a>
+      </div>
+      <div class="security-note">La clave se guarda en localStorage de este dispositivo y se envía al servidor H27 por HTTPS solo al consultar o probar conexión. No se guarda en Render ni en una base de datos de H27. No compartas la clave.</div>
+      <div id="test-status" class="test-status" role="status" aria-live="polite"></div>
       <div class="settings-actions">
         <button class="secondary-button" id="settings-cancel" type="button">CANCELAR</button>
+        <button class="secondary-button" id="settings-test" type="button">PROBAR CONEXIÓN</button>
         <button class="primary-button" id="settings-save" type="button">GUARDAR</button>
       </div>
-      <p class="settings-footnote">Búsqueda: WebRouter, capa gratuita anónima. Inferencia: depende del proveedor seleccionado y de sus cuotas vigentes.</p>
+      <p class="settings-footnote">Búsqueda: WebRouter, capa gratuita anónima. Inferencia: límites y disponibilidad dependen del proveedor.</p>
     </section>
   </div>
   <script src="/app.js" defer></script>
