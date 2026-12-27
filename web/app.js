@@ -104,9 +104,27 @@
     item.scrollIntoView({ behavior: "smooth", block: "end" });
   }
 
+  function currentSettings() {
+    const storedProvider = localStorage.getItem("h27_provider") || "groq";
+    const provider = Object.prototype.hasOwnProperty.call(modelDefaults, storedProvider) ? storedProvider : "groq";
+    let model = localStorage.getItem("h27_model") || modelDefaults[provider];
+    const retiredModels = {
+      "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+      "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+      "gemini-2.0-flash": "gemini-3.8-flash"
+    };
+    if (retiredModels[model]) model = retiredModels[model];
+    if (provider !== storedProvider || !localStorage.getItem("h27_model")) {
+      localStorage.setItem("h27_provider", provider);
+      localStorage.setItem("h27_model", model);
+    }
+    return { provider, model };
+  }
+
   function openSettings() {
-    providerInput.value = localStorage.getItem("h27_provider") || "groq";
-    modelInput.value = localStorage.getItem("h27_model") || modelDefaults[providerInput.value] || modelDefaults.groq;
+    const saved = currentSettings();
+    providerInput.value = saved.provider;
+    modelInput.value = saved.model;
     keyInput.value = localStorage.getItem("h27_api_key") || "";
     updateKeyHint();
     testStatus.textContent = "";
@@ -201,8 +219,9 @@
     setStatus("H27 está despertando...", "");
     const timer = setTimeout(() => { pending.hidden = false; }, 900);
 
-    const provider = localStorage.getItem("h27_provider") || "groq";
-    const model = localStorage.getItem("h27_model") || modelDefaults[provider];
+    const saved = currentSettings();
+    const provider = saved.provider;
+    const model = saved.model;
     const apiKey = localStorage.getItem("h27_api_key") || "";
 
     try {
