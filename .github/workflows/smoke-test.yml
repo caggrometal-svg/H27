@@ -44,13 +44,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "Allowing the Render deployment to finish before POST /chat"
+          sleep 25
+          set +e
           code=$(curl -sS -o /tmp/h27-chat.json -w "%{http_code}" \
             --connect-timeout 10 --max-time 100 \
             -H "Content-Type: application/json" \
             -X POST https://h27.onrender.com/chat \
             -d '{"message":"Prueba técnica H27: responde con tu estado de configuración.","history":[],"provider":"pollinations","model":"openai/gpt-oss-20b","api_key":""}')
+          curl_exit=$?
+          set -e
+          echo "curl exit=$curl_exit HTTP=$code"
+          cat /tmp/h27-chat.json || true
+          test "$curl_exit" = "0"
           test "$code" = "200"
-          cat /tmp/h27-chat.json
           python - <<'PY'
           import json
           data=json.load(open("/tmp/h27-chat.json"))
