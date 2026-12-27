@@ -31,3 +31,8 @@ def test_fixed_response():
 def test_unknown_is_not_assumed_corporate():
  assert source_classifier.clasificar_url("https://unknown-example.invalid/post")["tipo"]=="DESCONOCIDA"
  assert source_classifier.clasificar_url("https://microsoft.com/about")["tipo"]=="CORPORATIVA"
+
+
+def test_greeting_prefix_does_not_swallow_real_question():
+ assert intent_classifier.classify_intent("Hola, qué pasó en las elecciones")=="CONSULTA"
+ assert intent_classifier.classify_intent("Who are you and what happened today?")=="CONSULTA"
