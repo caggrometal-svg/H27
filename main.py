@@ -216,10 +216,15 @@ async def chat(request: ChatRequest):
             source_lines.append(line)
         response_text = (
             "H27 no va a fingir que ha razonado con un modelo que no está conectado. "
-            "La búsqueda web funciona, pero falta configurar un proveedor LLM con una clave gratuita o de pago. "
-            "Puedes guardarla en Configuración; se envía solo en cada solicitud y no se almacena en este servidor.\n\n"
-            "Estado: investigación preliminar, sin síntesis de IA ni Perspectiva H27.\n"
-            "Estado de búsqueda: " + research["status"] + "."
+            + (
+                "La búsqueda web recuperó resultados, pero todavía no hay síntesis de IA ni Perspectiva H27."
+                if sources and research["status"] in ("complete", "partial")
+                else "La búsqueda no consiguió recuperar fuentes utilizables en esta solicitud; no hay síntesis de IA ni Perspectiva H27."
+            )
+            + " Falta configurar un proveedor LLM con una clave válida. "
+            + "Puedes guardarla en Configuración; se envía solo en cada solicitud y no se almacena en este servidor.\n\n"
+            + "Estado: investigación preliminar, sin síntesis de IA ni Perspectiva H27.\n"
+            + "Estado de búsqueda: " + research["status"] + "."
         )
         if source_lines:
             response_text += "\n\nResultados recuperados (todavía no contrastados ni sintetizados):\n" + "\n".join(source_lines)
