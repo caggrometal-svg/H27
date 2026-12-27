@@ -1,0 +1,61 @@
+name: H27 Live Smoke Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wait for Render cold start and check health
+        shell: bash
+        run: |
+          set -euo pipefail
+          ok=0
+          for attempt in $(seq 1 18); do
+            code=$(curl -sS -o /tmp/h27-health.json -w "%{http_code}" --connect-timeout 10 --max-time 30 https://h27.onrender.com/health || true)
+            if [ "$code" = "200" ]; then
+              ok=1
+              break
+            fi
+            echo "Health attempt $attempt returned HTTP $code; waiting 10 seconds"
+            sleep 10
+          done
+          test "$ok" = "1"
+          cat /tmp/h27-health.json
+          python -c "import json; d=json.load(open('/tmp/h27-health.json')); assert d.get('name') == 'H27' and d.get('status') == 'ok'"
+
+      - name: Check web interface
+        run: |
+          code=$(curl -sS -o /tmp/h27-index.html -w "%{http_code}" --connect-timeout 10 --max-time 30 https://h27.onrender.com/ || true)
+          test "$code" = "200"
+          grep -q "HONESTIDAD27" /tmp/h27-index.html
+          echo "Web interface HTTP $code"
+
+      - name: Check POST chat response
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/h27-chat.json -w "%{http_code}" \
+            --connect-timeout 10 --max-time 100 \
+            -H "Content-Type: application/json" \
+            -X POST https://h27.onrender.com/chat \
+            -d '{"message":"Prueba técnica H27: responde con tu estado de configuración.","history":[],"provider":"pollinations","model":"openai/gpt-oss-20b","api_key":""}')
+          test "$code" = "200"
+          cat /tmp/h27-chat.json
+          python - <<'PY'
+          import json
+          data=json.load(open("/tmp/h27-chat.json"))
+          assert data.get("status") in ("ok", "llm_not_configured"), data
+          assert isinstance(data.get("answer"), str) and data["answer"].strip(), data
+          print("POST /chat HTTP 200; response status:", data["status"])
+          print("Web search status:", data.get("research_status"))
+          PY
