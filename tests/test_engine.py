@@ -37,3 +37,15 @@ def test_unknown_is_not_assumed_corporate():
 def test_greeting_prefix_does_not_swallow_real_question():
  assert intent_classifier.classify_intent("Hola, qué pasó en las elecciones")=="CONSULTA"
  assert intent_classifier.classify_intent("Who are you and what happened today?")=="CONSULTA"
+
+
+def test_earth_flat_claim_conflicts_with_geodetic_claim():
+    claims = [
+        {"texto": "La Tierra es una extensa superficie soportada por pilares rocosos.",
+         "fuente": "https://example.net/flat"},
+        {"texto": "La Tierra no es plana, sino un esferoide oblato.",
+         "fuente": "https://example.org/science"},
+    ]
+    conflicts = contradiction_detector.detectar_contradicciones(claims)
+    assert len(conflicts) == 1
+    assert conflicts[0]["fuente_a"] != conflicts[0]["fuente_b"]
