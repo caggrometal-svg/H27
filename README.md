@@ -26,4 +26,4 @@ H27 no utiliza modelos de lenguaje externos. Todo el razonamiento se ejecuta en 
 - Búsqueda: Clawifi, con WebRouter como alternativa cuando el proveedor primario no responde.
 - Despliegue: Render.
 - Pruebas: `.github/workflows/tests.yml`.
-- APK Android: `.github/workflows/build-apk.yml`.
+- APK Android: `.github/workflows/build-apk.yml`; se compila únicamente después de que `H27 Tests and Production Verification` apruebe C1–C12 en `main`, y utiliza exactamente el commit verificado.
