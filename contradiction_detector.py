@@ -38,6 +38,8 @@ def _contradiccion_especifica(a, b):
 def detectar_contradicciones(claims, umbral=0.35):
     out = []
     for a, b in combinations(claims, 2):
+        if a.get("fuente") and a.get("fuente") == b.get("fuente"):
+            continue
         texto_a, texto_b = a["texto"], b["texto"]
         x, y = toks(texto_a), toks(texto_b)
         union = x | y
