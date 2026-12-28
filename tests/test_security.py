@@ -60,3 +60,14 @@ def test_rate_limit_uses_forwarded_client_ip():
         assert client.post("/chat", headers=ip_a, json={"message": "hola"}).status_code == 200
     assert client.post("/chat", headers=ip_a, json={"message": "hola"}).status_code == 429
     assert client.post("/chat", headers=ip_b, json={"message": "hola"}).status_code == 200
+
+
+def test_get_and_post_rate_limits_are_independent():
+    client = TestClient(main.app)
+    headers = {"X-Forwarded-For": "198.51.100.88"}
+    for _ in range(60):
+        assert client.get("/health", headers=headers).status_code == 200
+    for _ in range(20):
+        assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 200
+    assert client.get("/health", headers=headers).status_code == 429
+    assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 429
