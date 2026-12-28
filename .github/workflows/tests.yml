@@ -39,8 +39,8 @@ jobs:
       - name: Run unit tests
         run: |
           PYTHONPATH=. pytest -q
-          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- '*.py' 'requirements.txt' 'README.md' 'web/**' || true)
-          echo "GREP: git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- '*.py' 'requirements.txt' 'README.md' 'web/**'"
+          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml' || true)
+          echo "GREP: git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml'"
           if [ -z "$matches" ]; then
             echo "GREP_OUTPUT: no matches"
             echo "UNJUSTIFIED_MATCHES=0"
@@ -69,7 +69,7 @@ jobs:
           start=$(date +%s%3N)
           for attempt in $(seq 1 40); do
             code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
-            if [ "$code" = "200" ] && python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0 and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer'"; then
+            if [ "$code" = "200" ] && python -c "import json,os; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0 and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer' and d.get('deployment_commit') == os.environ['GITHUB_SHA']"; then
               echo "Render LIVE; health readiness wait: $(( $(date +%s%3N) - start )) ms"
               cat /tmp/health.json
               break
@@ -173,7 +173,7 @@ jobs:
           sleep 65
           for attempt in $(seq 1 20); do
             code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
-            if [ "$code" = "200" ]; then cat /tmp/health.json; exit 0; fi
+            if [ "$code" = "200" ] && python -c "import json,os; d=json.load(open('/tmp/health.json')); assert d.get('deployment_commit') == os.environ['GITHUB_SHA']"; then cat /tmp/health.json; exit 0; fi
             echo "Health HTTP $code; retry $attempt"
             sleep 10
           done
