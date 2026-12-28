@@ -26,7 +26,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "https://h27.onrender.com", "capacitor://localhost",
-        "http://localhost", "http://localhost:8000",
+        "https://localhost", "http://localhost", "http://localhost:8000",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
