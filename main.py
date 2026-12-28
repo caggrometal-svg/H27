@@ -43,7 +43,7 @@ _LAST_CLEANUP = time.monotonic()
 async def enforce_rate_limit(request: Request, call_next):
     global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" else None
+    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" and path not in {"/health", "/ready"} else None
     if limit is not None:
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
@@ -90,7 +90,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/", include_in_schema=False)
 async def home():
-    return FileResponse(ROOT / "web" / "index.html")
+    return FileResponse(\n        ROOT / "web" / "index.html",\n        headers={\n            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",\n            "Pragma": "no-cache",\n            "Expires": "0",\n        },\n    )
 
 
 @app.get("/style.css", include_in_schema=False)
