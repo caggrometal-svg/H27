@@ -99,6 +99,7 @@ jobs:
           python - <<'PY'
           import http.client
           import json
+          import time
 
           conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
           headers = {
@@ -138,6 +139,8 @@ jobs:
                   assert response.getheader("Retry-After")
           get_conn.close()
 
+          print("Waiting for POST rate-limit window to expire before payload validation")
+          time.sleep(65)
           validation_conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
           validation_headers = {
               "Content-Type": "application/json",
