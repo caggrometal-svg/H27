@@ -3,46 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090b0d">
-  <meta name="description" content="H27 — Honestidad27. Motor de análisis escéptico propio, auditable y sin modelos externos.">
+  <meta name="theme-color" content="#0E1513">
+  <meta name="description" content="H27 — Análisis crítico basado en evidencia, interpretación e incertidumbre.">
   <title>H27 — Honestidad27</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">H27</div>
-        <div class="brand-copy">
-          <div class="brand-name">HONESTIDAD27</div>
-          <div class="brand-subtitle">EVIDENCIA · CRITERIO · TRANSPARENCIA</div>
-        </div>
-      </div>
+      <a class="brand" href="/" aria-label="H27, inicio">
+        <span class="brand-mark">H27</span>
+      </a>
       <div class="header-actions">
-        <div class="status" id="status"><span class="status-dot"></span><span id="status-text">Conectando...</span></div>
-        <span class="engine-tag">MOTOR PYTHON · SIN MODELOS EXTERNOS</span>
+        <div class="status active" id="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="status-text">Motor local · Python</span>
+        </div>
       </div>
     </header>
 
     <main class="chat-layout">
       <section class="intro" id="intro">
-        <div class="eyebrow">SISTEMA DE ANÁLISIS</div>
+        <div class="eyebrow">ANÁLISIS INDEPENDIENTE</div>
         <h1>No busco darte la razón.<br><span>Busco qué es cierto.</span></h1>
-        <p>Plantea una afirmación o una duda. H27 aplica reglas heurísticas transparentes, clasifica fuentes y separa hechos, interpretación e incertidumbre.</p>
-        <div class="principles">
-          <span>01 / Hechos verificables</span>
-          <span>02 / Interpretación crítica</span>
-          <span>03 / Incertidumbre explícita</span>
+        <p>Examinamos afirmaciones con evidencia, criterio y transparencia.</p>
+        <div class="principles" aria-label="Principios de análisis">
+          <span>01 Hechos verificables</span>
+          <span>02 Interpretación crítica</span>
+          <span>03 Incertidumbre explícita</span>
+        </div>
+        <div class="welcome-note intro-note">
+          <span class="welcome-rule" aria-hidden="true"></span>
+          <p>Código auditable · Sin API ni modelos externos.</p>
         </div>
       </section>
 
-      <section class="conversation" id="conversation" aria-live="polite" aria-label="Conversación">
-        <div class="welcome-note" id="welcome-note">
-          <div class="welcome-rule"></div>
-          <p>H27 opera con código auditable. No utiliza modelos de lenguaje externos ni requiere claves API.</p>
-        </div>
-      </section>
-      <div class="pending" id="pending" hidden><span class="loader"></span><span>H27 está despertando...</span></div>
+      <section class="conversation" id="conversation" aria-live="polite" aria-label="Conversación"></section>
+      <div class="pending" id="pending" hidden><span class="loader"></span><span>H27 está analizando...</span></div>
 
       <form class="composer" id="chat-form">
         <label class="sr-only" for="message">Escribe una consulta</label>
@@ -52,11 +49,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6-8-2Zm8 2 8-10"/></svg>
         </button>
       </form>
-      <footer class="footer"><span>H27 · HONESTIDAD27</span><span>La evidencia puede cambiar una conclusión.</span></footer>
+      <footer class="footer"><span>H27 · La evidencia puede cambiar una conclusión.</span></footer>
     </main>
   </div>
 
-  <section id="engine-info" class="welcome-note" hidden><p>Motor heurístico propio. No se almacenan claves de IA ni se envían consultas a modelos de lenguaje externos.</p></section>
   <script src="/app.js" defer></script>
 </body>
 </html>
