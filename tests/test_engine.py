@@ -66,3 +66,11 @@ def test_official_and_alternative_sources_are_distinguished():
     )
     assert "fuente OFICIAL" in perspective
     assert "fuente ALTERNATIVA" in perspective
+
+
+def test_claims_from_same_source_are_not_cross_source_contradictions():
+    claims = [
+        {"texto": "La Tierra es redonda, no es plana.", "fuente": "https://example.org/article"},
+        {"texto": "Entonces, ¿la Tierra es redonda o plana?", "fuente": "https://example.org/article"},
+    ]
+    assert contradiction_detector.detectar_contradicciones(claims) == []
