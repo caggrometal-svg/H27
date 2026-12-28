@@ -12,6 +12,10 @@ on:
       - ".github/workflows/tests.yml"
   workflow_dispatch:
 
+concurrency:
+  group: h27-production-verification
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
