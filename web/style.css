@@ -407,3 +407,7 @@ textarea { min-height:38px; max-height:112px; padding:9px 3px; font-size:12px; }
   box-shadow: 0 0 0 3px #7fae8b2b !important;
 }
 .status.active { color: #b4d0bb; }
+
+/* Initial mobile screen: keep the composer close to the introduction */
+.intro { flex:0 0 auto; justify-content:flex-start; padding:clamp(18px,4vh,32px) 0 12px; }
+.composer { margin-top:12px; }
