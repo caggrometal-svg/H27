@@ -68,7 +68,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
                 aporte = 0.05
                 aportes_bajos += 1
             score += aporte
-            razon = f"alineacion_ok: jaccard {j:.3f} >= {UMBRAL_ALINEACION}"
+            razon = f"alineacion_ok: jaccard {j:.3f} > {UMBRAL_ALINEACION}"
         else:
             razon = f"sin_alineacion: jaccard {j:.3f} < {UMBRAL_ALINEACION}"
         _LOG.debug("confidence source=%s weight=%.3f jaccard=%.6f aligned=%s contribution=%.3f", url, peso, j, alineada, aporte)
