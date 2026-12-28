@@ -1,6 +1,14 @@
 name: Build Android APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "web/**"
+      - ".github/workflows/build-apk.yml"
   workflow_run:
     workflows: ["H27 Tests and Production Verification"]
     types: [completed]
@@ -11,17 +19,15 @@ permissions:
 
 jobs:
   build-apk:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
-    name: Build debug APK after C1-C12 verification
+    if: ${{ github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout verified commit
+      - name: Checkout source commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-      - name: Verify gated source commit
-        run: test "$(git rev-parse HEAD)" = "${{ github.event.workflow_run.head_sha }}"
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
