@@ -20,6 +20,19 @@ H27 no utiliza modelos de lenguaje externos. Todo el razonamiento se ejecuta en 
 - El rate limiting en memoria se aplica por proceso y se reinicia al reiniciar la instancia.
 - La APK debug debe instalarse y probarse en un dispositivo Android físico antes de certificar la experiencia móvil.
 
+## Dependencias
+
+H27 usa las siguientes dependencias directas:
+
+- `fastapi`, `uvicorn[standard]` — framework web y servidor ASGI.
+- `httpx` — cliente HTTP para solicitudes externas.
+- `webrouter` — librería de búsqueda HTTP pública sin API key, usada como fallback de Clawifi.
+- `pytest` — dependencia de desarrollo y pruebas automatizadas; no participa en la ejecución de producción.
+
+H27 NO utiliza proveedores de modelos de lenguaje (LLM) externos. No hay Groq, OpenRouter, Gemini, OpenAI, Anthropic, HuggingFace ni equivalente en dependencias ni en código. Todo el razonamiento se ejecuta en Python auditable.
+
+Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad de esa librería y se documenta en su propio repositorio.
+
 ## Ejecución y pruebas
 
 - API: FastAPI + Uvicorn.
