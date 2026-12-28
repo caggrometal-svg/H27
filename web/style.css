@@ -411,3 +411,20 @@ textarea { min-height:38px; max-height:112px; padding:9px 3px; font-size:12px; }
 /* Initial mobile screen: keep the composer close to the introduction */
 .intro { flex:0 0 auto; justify-content:flex-start; padding:clamp(18px,4vh,32px) 0 12px; }
 .composer { margin-top:12px; }
+
+
+/* Chips: preserve full labels and provide a clear, touch-friendly horizontal scroll area. */
+.principles {
+  max-width: 100%;
+  min-width: 0;
+  padding-inline: 2px 12px;
+  scroll-padding-inline: 12px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+.principles span {
+  flex-shrink: 0;
+  overflow: visible;
+  text-overflow: clip;
+}
