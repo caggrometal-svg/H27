@@ -21,8 +21,8 @@ def opuestos(a, b):
 
 
 def _estado_tierra(text):
-    value = re.sub(r"\\s+", " ", text.lower())
-    if re.search(r"\\btierra\\b.{0,100}\\bno es plana\\b", value) or "no es plana" in value:
+    value = re.sub(r"\s+", " ", text.lower())
+    if re.search(r"\btierra\b.{0,100}\bno es plana\b", value) or "no es plana" in value:
         return "no_plana"
     if ("tierra" in value and "extensa superficie" in value
             and "soportada por pilares" in value):
