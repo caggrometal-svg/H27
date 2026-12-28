@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: "H27 Honestidad27",
   webDir: "web",
   server: {
+    url: "https://h27.onrender.com",
     androidScheme: "https"
   }
 };
