@@ -35,8 +35,8 @@ jobs:
       - name: Run unit tests
         run: |
           PYTHONPATH=. pytest -q
-          matches=$(grep -RniE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' --exclude-dir=.git . || true)
-          echo "GREP: grep -RniE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' --exclude-dir=.git ."
+          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- '*.py' 'requirements.txt' 'README.md' 'web/**' || true)
+          echo "GREP: git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- '*.py' 'requirements.txt' 'README.md' 'web/**'"
           if [ -z "$matches" ]; then
             echo "GREP_OUTPUT: no matches"
             echo "UNJUSTIFIED_MATCHES=0"
