@@ -16,9 +16,9 @@ function append(role,content,sources=[],confidence=null){
  if(role==="assistant"&&confidence){const d=document.createElement("details"),s=document.createElement("summary"),pre=document.createElement("pre");d.className="sources-disclosure";s.textContent="CONFIANZA · "+confidence.level+" ("+confidence.score+")";pre.className="confidence-breakdown";pre.textContent=JSON.stringify(confidence,null,2);d.append(s,pre);card.append(d);}
  conversation.append(card);card.scrollIntoView({behavior:"smooth",block:"end"});
 }
-async function health(){status("Comprobando motor propio...","");try{const r=await fetch(API+"/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status(d.engine==="heuristic-python"?"MOTOR PROPIO ACTIVO · SIN MODELOS EXTERNOS":"H27 activa","active");}catch(_){status("Servidor no disponible","error");}}
+async function health(){status("Comprobando motor propio...","");try{const r=await fetch(API+"/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status("Motor local · Python","active");}catch(_){status("Servidor no disponible","error");}}
 $("settings-open")?.addEventListener("click",()=>{const el=$("engine-info");if(el)el.hidden=!el.hidden;});
-form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message||send.disabled)return;append("user",message);history.push({role:"user",content:message});save();input.value="";input.style.height="auto";send.disabled=true;pending.hidden=false;status("Analizando con reglas explícitas...","");
+form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message||send.disabled)return;$("intro").hidden=true;append("user",message);history.push({role:"user",content:message});save();input.value="";input.style.height="auto";send.disabled=true;pending.hidden=false;status("Analizando con reglas explícitas...","");
 try{
  let r,data,lastError;for(const delay of [0,2000,5000,10000]){if(delay){status("H27 está despertando...","");await new Promise(resolve=>setTimeout(resolve,delay));}
  try{r=await fetch(API+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-8,-1)}),signal:AbortSignal.timeout(45000)});if(r.ok){data=await r.json();break;}lastError=Error("HTTP "+r.status);}catch(err){lastError=err;}
@@ -29,5 +29,5 @@ try{
 finally{pending.hidden=true;send.disabled=false;input.focus();}});
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
-history.slice(-30).forEach(x=>append(x.role,x.content));health();
+if(history.length)$("intro").hidden=true;history.slice(-30).forEach(x=>append(x.role,x.content));health();
 })();
