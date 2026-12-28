@@ -3,7 +3,7 @@
 localStorage.removeItem("h27_api_key");
 localStorage.removeItem("h27_provider");
 localStorage.removeItem("h27_model");
-const API=(location.protocol==="capacitor:"||(location.hostname==="localhost"&&!location.port))?"https://h27.onrender.com":location.origin;
+// Capacitor server.url points to the Render origin; relative requests stay same-origin in web and APK.
 const $=id=>document.getElementById(id),form=$("chat-form"),input=$("message"),conversation=$("conversation"),pending=$("pending"),send=$("send");
 let history=[];try{history=JSON.parse(localStorage.getItem("h27_history")||"[]");}catch(_){}
 function status(t,mode){$("status-text").textContent=t;$("status").className="status"+(mode?" "+mode:"");}
@@ -16,12 +16,12 @@ function append(role,content,sources=[],confidence=null){
  if(role==="assistant"&&confidence){const d=document.createElement("details"),s=document.createElement("summary"),pre=document.createElement("pre");d.className="sources-disclosure";s.textContent="CONFIANZA · "+confidence.level+" ("+confidence.score+")";pre.className="confidence-breakdown";pre.textContent=JSON.stringify(confidence,null,2);d.append(s,pre);card.append(d);}
  conversation.append(card);card.scrollIntoView({behavior:"smooth",block:"end"});
 }
-async function health(){status("Comprobando motor propio...","");try{const r=await fetch(API+"/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status("Motor local · Python","active");}catch(_){status("Servidor no disponible","error");}}
+async function health(){status("Comprobando motor propio...","");try{const r=await fetch("/health",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status("Motor local · Python","active");}catch(_){status("Servidor no disponible","error");}}
 $("settings-open")?.addEventListener("click",()=>{const el=$("engine-info");if(el)el.hidden=!el.hidden;});
 form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message||send.disabled)return;$("intro").hidden=true;append("user",message);history.push({role:"user",content:message});save();input.value="";input.style.height="auto";send.disabled=true;pending.hidden=false;status("Analizando con reglas explícitas...","");
 try{
  let r,data,lastError;for(const delay of [0,2000,5000,10000]){if(delay){status("H27 está despertando...","");await new Promise(resolve=>setTimeout(resolve,delay));}
- try{r=await fetch(API+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-8,-1)}),signal:AbortSignal.timeout(45000)});if(r.ok){data=await r.json();break;}lastError=Error("HTTP "+r.status);}catch(err){lastError=err;}
+ try{r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-8,-1)}),signal:AbortSignal.timeout(45000)});if(r.ok){data=await r.json();break;}lastError=Error("HTTP "+r.status);}catch(err){lastError=err;}
  }
  if(!data)throw lastError||Error("Servidor no disponible");
  append("assistant",data.answer||"No hay resultado.",data.sources||[],data.confidence||null);history.push({role:"assistant",content:data.answer||""});save();status(data.research_status==="unavailable"?"Búsqueda no disponible · incertidumbre alta":"Motor local · Python",data.research_status==="unavailable"?"error":"active");
