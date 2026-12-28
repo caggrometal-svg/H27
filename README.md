@@ -13,8 +13,9 @@ H27 no utiliza modelos de lenguaje externos. Todo el razonamiento se ejecuta en 
 ## Limitaciones conocidas
 
 - Utiliza reglas heurísticas y coincidencia léxica; no posee comprensión semántica avanzada.
-- La puntuación Jaccard puede descartar fuentes relevantes que expresen la misma idea con vocabulario distinto.
+- Jaccard mide coincidencia léxica, no equivalencia semántica; puede confundir diferencias de vocabulario con diferencias de significado.
 - Los snippets y títulos recuperados no equivalen a verificar el documento original completo.
+- La puntuación de confianza es una heurística explicable, no una probabilidad científica de que una afirmación sea verdadera.
 - La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia.
 - El rate limiting en memoria se aplica por proceso y se reinicia al reiniciar la instancia.
 - La APK debug debe instalarse y probarse en un dispositivo Android físico antes de certificar la experiencia móvil.
