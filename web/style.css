@@ -399,3 +399,11 @@ textarea { min-height:38px; max-height:112px; padding:9px 3px; font-size:12px; }
  h1 { font-size:clamp(32px,5vw,46px); }
  .principles { flex-wrap:wrap; }
 }
+
+
+/* Status indicator: clearly sage-green when backend is healthy */
+.status.active .status-dot {
+  background: #7fae8b !important;
+  box-shadow: 0 0 0 3px #7fae8b2b !important;
+}
+.status.active { color: #b4d0bb; }
