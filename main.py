@@ -106,6 +106,7 @@ async def js():
 @app.get("/health")
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
+            "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
             "engine": "heuristic-python", "external_model_providers": 0, "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
             "api_keys_required": False, "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
