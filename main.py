@@ -48,16 +48,17 @@ async def enforce_rate_limit(request: Request, call_next):
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
         client_ip = forwarded_ip or (request.client.host if request.client else "unknown")
+        rate_key = (client_ip, "chat" if path == "/chat" and method == "POST" else "get")
         async with _RATE_LIMIT_LOCK:
             if now - _LAST_CLEANUP >= 60:
-                for ip, values in list(_REQUESTS_BY_IP.items()):
+                for key, values in list(_REQUESTS_BY_IP.items()):
                     recent = [stamp for stamp in values if now - stamp <= 120]
                     if recent:
-                        _REQUESTS_BY_IP[ip] = recent
+                        _REQUESTS_BY_IP[key] = recent
                     else:
-                        _REQUESTS_BY_IP.pop(ip, None)
+                        _REQUESTS_BY_IP.pop(key, None)
                 _LAST_CLEANUP = now
-            recent = [stamp for stamp in _REQUESTS_BY_IP.get(client_ip, [])
+            recent = [stamp for stamp in _REQUESTS_BY_IP.get(rate_key, [])
                       if now - stamp < 60]
             if len(recent) >= limit:
                 retry_after = max(1, int(60 - (now - recent[0]) + 0.999))
@@ -71,7 +72,7 @@ async def enforce_rate_limit(request: Request, call_next):
                     headers={"Retry-After": str(retry_after)},
                 )
             recent.append(now)
-            _REQUESTS_BY_IP[client_ip] = recent
+            _REQUESTS_BY_IP[rate_key] = recent
     return await call_next(request)
 
 
