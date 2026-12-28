@@ -24,7 +24,7 @@ try{
  try{r=await fetch(API+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:history.slice(-8,-1)}),signal:AbortSignal.timeout(45000)});if(r.ok){data=await r.json();break;}lastError=Error("HTTP "+r.status);}catch(err){lastError=err;}
  }
  if(!data)throw lastError||Error("Servidor no disponible");
- append("assistant",data.answer||"No hay resultado.",data.sources||[],data.confidence||null);history.push({role:"assistant",content:data.answer||""});save();status(data.research_status==="unavailable"?"Búsqueda no disponible · incertidumbre alta":"Motor propio activo · "+(data.research_status==="skipped"?"sin búsqueda":"búsqueda "+data.research_status),data.research_status==="unavailable"?"error":"active");
+ append("assistant",data.answer||"No hay resultado.",data.sources||[],data.confidence||null);history.push({role:"assistant",content:data.answer||""});save();status(data.research_status==="unavailable"?"Búsqueda no disponible · incertidumbre alta":"Motor local · Python",data.research_status==="unavailable"?"error":"active");
 }catch(err){const msg="No pude completar el análisis. "+(err.message||"Error de conexión.")+" No asumiré que la búsqueda se realizó.";append("assistant",msg);history.push({role:"assistant",content:msg});save();status("Conexión interrumpida","error");}
 finally{pending.hidden=true;send.disabled=false;input.focus();}});
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
