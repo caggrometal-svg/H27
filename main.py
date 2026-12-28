@@ -90,7 +90,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/", include_in_schema=False)
 async def home():
-    return FileResponse(\n        ROOT / "web" / "index.html",\n        headers={\n            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",\n            "Pragma": "no-cache",\n            "Expires": "0",\n        },\n    )
+    return FileResponse(ROOT / "web" / "index.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
 
 
 @app.get("/style.css", include_in_schema=False)
