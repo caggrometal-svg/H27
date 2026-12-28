@@ -1,7 +1,10 @@
 """Scoring transparente con alineación léxica Jaccard; no confunde dominio con evidencia."""
+import logging
+
 from query_builder import construir_query
 
 UMBRAL_ALINEACION = 0.15
+_LOG = logging.getLogger("h27.confidence")
 
 
 def _terminos(texto):
@@ -53,7 +56,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
             + claims_por_fuente.get(url, [])
         )
         j = _jaccard(principal, contenido)
-        alineada = j >= UMBRAL_ALINEACION
+        alineada = j > UMBRAL_ALINEACION
         aporte = 0.0
         if alineada:
             alineadas.append(fuente)
@@ -68,6 +71,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
             razon = f"alineacion_ok: jaccard {j:.3f} >= {UMBRAL_ALINEACION}"
         else:
             razon = f"sin_alineacion: jaccard {j:.3f} < {UMBRAL_ALINEACION}"
+        _LOG.debug("confidence source=%s weight=%.3f jaccard=%.6f aligned=%s contribution=%.3f", url, peso, j, alineada, aporte)
         breakdown.append({
             "fuente": url, "tipo": tipo, "peso": peso,
             "jaccard": round(j, 3), "aporte": round(aporte, 3),
