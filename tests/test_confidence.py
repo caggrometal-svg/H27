@@ -58,3 +58,13 @@ def test_breakdown_schema_strict():
     assert set(result["breakdown"][0]) == {
         "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "razon"
     }
+
+
+def test_exact_015_alignment_does_not_add():
+    principal = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango"
+    source = {"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
+              "snippet": "alpha bravo charlie"}
+    result = confidence_scorer.puntuar_confianza([], [source], [], claim_principal=principal)
+    assert result["breakdown"][0]["jaccard"] == 0.15
+    assert result["breakdown"][0]["aporte"] == 0.0
+    assert result["breakdown"][0]["aplica"] is False
