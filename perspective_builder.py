@@ -7,10 +7,12 @@ def construir_perspectiva(fuentes, claims, contradicciones):
         a, b = c["claim_a"], c["claim_b"]
         fa = next((f for f in fuentes if f["url"] == a.get("fuente")), {"tipo": "DESCONOCIDA"})
         fb = next((f for f in fuentes if f["url"] == b.get("fuente")), {"tipo": "DESCONOCIDA"})
+        contexto = " La primera afirmación está marcada HEDGED y describe una concepción; no implica que la fuente la respalde." if a.get("tipo") == "HEDGED" else ""
+        contexto += " La segunda afirmación está marcada HEDGED y requiere atribución contextual." if b.get("tipo") == "HEDGED" else ""
         return (
-            f"Conflicto: fuentes {fa['tipo']} sostienen «{a['texto']}»; "
-            f"fuentes {fb['tipo']} sostienen «{b['texto']}». "
-            "La clasificación por dominio no resuelve el desacuerdo; faltan método, fecha y evidencia primaria comparable."
+            f"Conflicto aparente: fuentes {fa['tipo']} presentan «{a['texto']}»; "
+            f"fuentes {fb['tipo']} presentan «{b['texto']}». "
+            + contexto + " La clasificación por dominio no resuelve el desacuerdo; faltan método, fecha y evidencia primaria comparable."
         )
     if {"OFICIAL", "ALTERNATIVA"}.issubset(set(tipos)):
         oficial = next(f for f in fuentes if f.get("tipo") == "OFICIAL")
