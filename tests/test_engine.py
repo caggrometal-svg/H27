@@ -49,3 +49,20 @@ def test_earth_flat_claim_conflicts_with_geodetic_claim():
     conflicts = contradiction_detector.detectar_contradicciones(claims)
     assert len(conflicts) == 1
     assert conflicts[0]["fuente_a"] != conflicts[0]["fuente_b"]
+
+
+def test_official_and_alternative_sources_are_distinguished():
+    official = source_classifier.clasificar_url("https://aegh.org/las-vacunas-de-arnm-no-cambian-el-adn/")
+    alternative = source_classifier.clasificar_url("https://ifmnoticias.com/puede-una-vacuna-cambiar-el-genoma-humano/")
+    assert official["tipo"] == "OFICIAL"
+    assert alternative["tipo"] == "ALTERNATIVA"
+    perspective = __import__("perspective_builder").construir_perspectiva(
+        [official, alternative],
+        [
+            {"fuente": official["url"], "texto": "Las vacunas de ARNm no cambian el ADN."},
+            {"fuente": alternative["url"], "texto": "Posiciones encontradas sobre vacunas y genoma humano."},
+        ],
+        [],
+    )
+    assert "fuente OFICIAL" in perspective
+    assert "fuente ALTERNATIVA" in perspective
