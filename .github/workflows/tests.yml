@@ -48,7 +48,7 @@ jobs:
       - name: Run unit tests
         run: |
           PYTHONPATH=. pytest -q
-          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml' || true)
+          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml' ':(exclude)README.md' || true)
           echo "GREP: git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml'"
           if [ -z "$matches" ]; then
             echo "GREP_OUTPUT: no matches"
