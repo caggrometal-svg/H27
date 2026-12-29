@@ -7,6 +7,8 @@ on:
       - "*.py"
       - "tests/**"
       - "requirements.txt"
+      - "package.json"
+      - "package-lock.json"
       - "README.md"
       - "web/**"
       - ".github/workflows/tests.yml"
@@ -65,6 +67,46 @@ jobs:
           grep -q 'no posee comprensión semántica avanzada' README.md
           grep -q 'no equivalen a verificar el documento original completo' README.md
           grep -q 'no una probabilidad científica' README.md
+
+  dependency-audit:
+    name: npm and Python dependency audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Audit npm and Python dependencies
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high
+          npm_status=$?
+          pip-audit -r requirements.txt
+          pip_status=$?
+          echo "npm audit exit=$npm_status"
+          echo "pip-audit exit=$pip_status"
+          if [ "$npm_status" -ne 0 ] || [ "$pip_status" -ne 0 ]; then
+            exit 1
+          fi
+      - name: Upload generated npm lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h27-generated-package-lock
+          path: package-lock.json
+          if-no-files-found: warn
+          retention-days: 7
 
   production-health:
     if: github.event_name != 'pull_request'
