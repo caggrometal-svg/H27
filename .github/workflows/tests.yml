@@ -103,6 +103,10 @@ jobs:
           else
             echo "package-lock.json already current"
           fi
+      - name: Install locked npm dependencies and verify Capacitor CLI
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx cap --version
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
