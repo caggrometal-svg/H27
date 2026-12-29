@@ -39,4 +39,46 @@ Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad 
 - Búsqueda: Clawifi, con WebRouter como alternativa cuando el proveedor primario no responde.
 - Despliegue: Render.
 - Pruebas: `.github/workflows/tests.yml`.
-- APK Android: `.github/workflows/build-apk.yml`; se compila únicamente después de que `H27 Tests and Production Verification` apruebe C1–C12 en `main`, y utiliza exactamente el commit verificado.
+- APK Android: `.github/workflows/build-apk.yml`; el flujo automático compila solo después de que `H27 Tests and Production Verification` termine en verde para el mismo commit de `main`. `workflow_dispatch` es un override manual para emergencias y debe quedar justificado en la ejecución.
+
+## APK: política de compilación y caché
+
+- El APK automático solo se compila tras el resultado `success` de `H27 Tests and Production Verification` en `main`, comprobando que el SHA del CI coincide con el commit que se compila.
+- No existe disparador automático por `push` para el workflow de APK.
+- `workflow_dispatch` es un override manual reservado para emergencias. Quien lo ejecute debe registrar el motivo y comprobar manualmente el estado de CI antes de distribuir el APK.
+- En cada compilación, el workflow sustituye el identificador de caché de Capacitor por `build-<SHA-corto>`. Así cada APK solicita un documento WebView con una URL distinta y evita reutilizar el identificador fijo de compilaciones anteriores.
+
+## Auditoría de dependencias
+
+- El proyecto Android utiliza `package-lock.json`; instalar con `npm ci`, no con `npm install` en los builds reproducibles.
+- Ejecutar `npm audit --audit-level=high` para dependencias JavaScript.
+- Ejecutar `pip-audit -r requirements.txt` para dependencias Python.
+- El override de `tar` bajo `@capacitor/cli` mantiene una versión corregida frente al aviso de seguridad detectado por npm. El CI valida la instalación bloqueada y la carga de Capacitor CLI antes de aceptar el resultado de la auditoría.
+
+## Health check de Render
+
+El endpoint de producción es `https://h27.onrender.com/health` y debe responder HTTP 200.
+
+### Configuración mediante Render Dashboard
+
+1. Abrir el servicio **H27**: https://dashboard.render.com/web/srv-dcoau92vcj2c73fuoib0
+2. Entrar en **Settings**.
+3. Buscar **Health Checks** y pulsar **Edit**.
+4. Establecer el path `/health`.
+5. Guardar los cambios y volver a consultar la configuración del servicio para confirmar que `healthCheckPath` ya no está vacío.
+
+### Configuración mediante Render API
+
+Requiere una API key de Render con permiso de escritura sobre el servicio. No guardar la clave en el repositorio, en el workflow ni en el README.
+
+```bash
+curl --request PATCH \
+  --url "https://api.render.com/v1/services/srv-dcoau92vcj2c73fuoib0" \
+  --header "Authorization: Bearer $RENDER_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{"healthCheckPath":"/health"}'
+```
+
+Después del cambio, consultar el servicio mediante la API o el Dashboard y confirmar que `healthCheckPath` sea `/health`. La presencia de `healthCheckPath: /health` en `render.yaml` no demuestra por sí sola que la configuración real del servicio ya se haya actualizado.
+
+El workflow `.github/workflows/tests.yml` incluye un job de producción que comprueba que `GET /health` responde HTTP 200. Este chequeo se omite en eventos `pull_request` para no confundir el estado de producción con el de una rama no desplegada.

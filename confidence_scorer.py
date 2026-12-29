@@ -80,6 +80,8 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
 
     contradicciones_aplicadas = 0
     for contradiccion in contradicciones:
+        if contradiccion.get("tipo") == "temporal_variation":
+            continue
         urls = {
             contradiccion.get("fuente_a"),
             contradiccion.get("fuente_b"),

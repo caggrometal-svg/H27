@@ -15,7 +15,7 @@ from query_builder import construir_query
 from search_client import buscar
 from source_classifier import clasificar_url
 from claim_extractor import extraer_claims
-from contradiction_detector import detectar_contradicciones
+from contradiction_detector import detectar_contradicciones, detectar_variaciones_temporales
 from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
 
@@ -139,7 +139,7 @@ async def chat(request: ChatRequest):
             fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
             fuentes.append(fuente)
             claims.extend(extraer_claims(item.get("snippet", ""), item))
-        conflictos = detectar_contradicciones(claims)
+        conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         confianza = puntuar_confianza(claims, fuentes, conflictos, claim_principal=consulta)
         if resultado.get("status") != "ok":
             confianza = puntuar_confianza([], [], [])
