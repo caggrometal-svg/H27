@@ -2,6 +2,8 @@ import intent_classifier, query_builder, source_classifier, claim_extractor, con
 
 def test_intents():
     assert intent_classifier.classify_intent("Hola") == "SALUDO"
+    assert intent_classifier.classify_intent("H9la") == "SALUDO"
+    assert intent_classifier.classify_intent("H9LA:GR") == "CONSULTA"
     assert intent_classifier.classify_intent("Who are you?") == "META"
     assert intent_classifier.classify_intent("¿Qué ocurrió?") == "CONSULTA"
     assert intent_classifier.classify_intent("¿Estás online?") == "META"
