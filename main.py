@@ -139,7 +139,7 @@ async def chat(request: ChatRequest):
             fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
             fuentes.append(fuente)
             claims.extend(extraer_claims(item.get("snippet", ""), item))
-        conflictos = detectar_contradicciones(claims)
+        conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         confianza = puntuar_confianza(claims, fuentes, conflictos, claim_principal=consulta)
         if resultado.get("status") != "ok":
             confianza = puntuar_confianza([], [], [])
