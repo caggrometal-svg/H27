@@ -1,24 +1,56 @@
-"""Respuesta fija de H27: evidencia, interpretación, especulación, perspectiva y límites."""
-def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza):
+"""Respuestas concisas y dialogantes; fuentes visibles solo bajo solicitud."""
+import re
+import unicodedata
+
+def solicita_fuentes(texto):
+    s = unicodedata.normalize("NFD", texto.lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    return bool(re.search(r"\b(fuentes?|enlaces?|links?|citas?|referencias?|bibliografia|de donde lo sacas|evidencia documental)\b", s))
+
+def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza, history=None):
     if intent == "SALUDO":
-        return "H27. Motor de análisis escéptico basado en reglas explícitas. Puedo contrastar afirmaciones con fuentes recuperadas; no tengo comprensión general."
+        return "Hola. ¿Qué quieres revisar?"
     if intent == "META":
-        return "H27 es un motor heurístico auditable: clasifica intención, construye búsquedas, etiqueta dominios, extrae afirmaciones y detecta contradicciones léxicas. No usa modelos generativos; sus límites son explícitos."
+        p = pregunta.lower()
+        if "online" in p or "conect" in p:
+            return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo. ¿Qué necesitas?"
+        if "entiend" in p:
+            return "Puedo seguir el contexto escrito, aunque no tengo comprensión general. ¿Qué quieres aclarar?"
+        if "funcion" in p or "haces" in p or "sirves" in p:
+            return "Soy H27, un motor local de análisis escéptico. Contrasto afirmaciones con evidencia disponible."
+        return "Soy H27, un motor local de análisis escéptico. Puedo analizar afirmaciones y contrastar evidencia disponible."
+    if intent == "CORTESIA":
+        p = pregunta.lower()
+        if "gracias" in p:
+            return "De nada."
+        if "adios" in p or "hasta luego" in p:
+            return "Hasta luego."
+        return "De acuerdo."
     if resultados.get("status") != "ok":
-        perspectiva = "No pude buscar en fuentes externas tras 2 intentos. Incertidumbre: ALTA. Perspectiva H27: no emito perspectiva sin fuentes verificables. Motivo técnico: " + str(resultados.get("error", "sin resultados"))
-    else:
+        return "No pude consultar fuentes ahora. No puedo verificarlo con la información disponible."
+    if solicita_fuentes(pregunta):
         from perspective_builder import construir_perspectiva
-        perspectiva = construir_perspectiva(fuentes, claims, contradicciones)
-    hechos = "\n".join("- " + c["texto"] + " [" + c["tipo"] + "] — " + c["fuente"] for c in claims[:8])
-    hechos = hechos or "No hay afirmaciones extraíbles suficientes en los snippets. No lo sé."
-    tipos = ", ".join(sorted({f["tipo"] for f in fuentes})) or "ninguno"
-    return ("HECHOS VERIFICABLES\n" + hechos
-            + "\n\nINTERPRETACIÓN\nSe recuperaron " + str(len(fuentes))
-            + " fuentes. Clasificación de procedencia: " + tipos
-            + ". La etiqueta describe el dominio, no valida la veracidad."
-            + "\n\nESPECULACIÓN\nNo presento hipótesis sin respaldo como hechos."
-            + "\n\nPERSPECTIVA H27\n" + perspectiva
-            + "\n\nCONFIANZA\n" + confianza["level"] + " (" + str(confianza["score"]) + ")"
-            + "\n\nQUÉ FALTA\n"
-            + ("Contrastar documentos primarios completos, fechas, métodos y corroboración independiente."
-               if fuentes else "Fuentes accesibles y evidencia primaria; sin ellas no puedo concluir."))
+        lineas = ["CONTRASTE DE FUENTES"]
+        for f in fuentes[:6]:
+            titulo = f.get("title") or "Fuente"
+            lineas.append(f"- [{f.get('tipo', 'DESCONOCIDA')}] {titulo}: {f.get('url', '')}")
+        lineas.extend(["", "SÍNTESIS H27", construir_perspectiva(fuentes, claims, contradicciones),
+                       f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
+        return "\n".join(lineas)
+    if not claims:
+        return "No puedo verificarlo con las fuentes disponibles."
+    if contradicciones:
+        return "Las fuentes discrepan. No hay base suficiente para una conclusión firme."
+    textos, vistos = [], set()
+    for claim in claims:
+        frase = (claim.get("texto") or "").strip()
+        if frase and frase.lower() not in vistos:
+            vistos.add(frase.lower())
+            textos.append(frase)
+        if len(textos) == 1:
+            break
+    if not textos:
+        return "No puedo verificarlo con las fuentes disponibles."
+    if confianza.get("level") == "BAJA":
+        return textos[0] + " La evidencia disponible es limitada."
+    return textos[0]

@@ -69,5 +69,11 @@ def test_get_and_post_rate_limits_are_independent():
         assert client.get("/health", headers=headers).status_code == 200
     for _ in range(20):
         assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 200
-    assert client.get("/health", headers=headers).status_code == 429
-    assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 429
+    limited_get = client.get("/health", headers=headers)
+    assert limited_get.status_code == 429
+    assert limited_get.json()["error"] == "rate_limit"
+    assert limited_get.headers.get("Retry-After")
+    assert limited_get.json()["retry_after"] == int(limited_get.headers["Retry-After"])
+    limited_post = client.post("/chat", headers=headers, json={"message": "hola"})
+    assert limited_post.status_code == 429
+    assert limited_post.headers.get("Retry-After")

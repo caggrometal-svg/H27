@@ -17,10 +17,10 @@ from source_classifier import clasificar_url
 from claim_extractor import extraer_claims
 from contradiction_detector import detectar_contradicciones
 from confidence_scorer import puntuar_confianza
-from response_generator import generar_respuesta
+from response_generator import generar_respuesta, solicita_fuentes
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="H27 — Motor escéptico propio", version="2.0.0",
+app = FastAPI(title="H27 — Motor escéptico propio", version="2.1.0",
               description="Motor heurístico Python auditable; sin inferencia externa.")
 app.add_middleware(
     CORSMiddleware,
@@ -33,7 +33,6 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-# Rate limiting por proceso/instancia. Render Free con una instancia en la config actual.
 _REQUESTS_BY_IP = {}
 _RATE_LIMIT_LOCK = asyncio.Lock()
 _LAST_CLEANUP = time.monotonic()
@@ -43,7 +42,7 @@ _LAST_CLEANUP = time.monotonic()
 async def enforce_rate_limit(request: Request, call_next):
     global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" and path not in {"/health", "/ready"} else None
+    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" else None
     if limit is not None:
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
@@ -58,19 +57,13 @@ async def enforce_rate_limit(request: Request, call_next):
                     else:
                         _REQUESTS_BY_IP.pop(key, None)
                 _LAST_CLEANUP = now
-            recent = [stamp for stamp in _REQUESTS_BY_IP.get(rate_key, [])
-                      if now - stamp < 60]
+            recent = [stamp for stamp in _REQUESTS_BY_IP.get(rate_key, []) if now - stamp < 60]
             if len(recent) >= limit:
                 retry_after = max(1, int(60 - (now - recent[0]) + 0.999))
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "error": "rate_limit",
-                        "retry_after": retry_after,
-                        "message": f"H27 necesita pausa. Intenta en {retry_after} segundos.",
-                    },
-                    headers={"Retry-After": str(retry_after)},
-                )
+                return JSONResponse(status_code=429, content={
+                    "error": "rate_limit", "retry_after": retry_after,
+                    "message": f"H27 necesita pausa. Intenta en {retry_after} segundos.",
+                }, headers={"Retry-After": str(retry_after)})
             recent.append(now)
             _REQUESTS_BY_IP[rate_key] = recent
     return await call_next(request)
@@ -107,7 +100,8 @@ async def js():
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
             "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
-            "engine": "heuristic-python", "external_model_providers": 0, "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
+            "engine": "heuristic-python", "external_model_providers": 0,
+            "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
             "api_keys_required": False, "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
@@ -117,38 +111,53 @@ async def ready():
     return {"status": "ready", "app": "H27", "engine": "heuristic-python"}
 
 
+def _consulta_con_contexto(pregunta, history):
+    palabras = pregunta.split()
+    if len(palabras) > 7 or not history:
+        return pregunta
+    previa = next((x.get("content", "") for x in reversed(history)
+                   if x.get("role") == "user" and isinstance(x.get("content"), str)), "")
+    if previa:
+        return (previa + " " + pregunta)[:1500]
+    return pregunta
+
+
 @app.post("/chat")
 async def chat(request: ChatRequest):
     pregunta = request.message.strip()
+    history = request.history[-12:]
     intent = classify_intent(pregunta)
-    if intent in {"SALUDO", "META"}:
-        resultado = {"status": "skipped", "provider": "none", "results": []}
-        fuentes, claims, conflictos = [], [], []
-        confianza = puntuar_confianza([], [], [])
-    else:
-        query = construir_query(pregunta)
-        resultado = await buscar(query)
-        fuentes = []
-        claims = []
+    resultado = {"status": "skipped", "provider": "none", "results": []}
+    fuentes, claims, conflictos = [], [], []
+    confianza = puntuar_confianza([], [], [])
+
+    if intent == "CONSULTA":
+        consulta = _consulta_con_contexto(pregunta, history)
+        resultado = await buscar(construir_query(consulta))
         for item in resultado.get("results", []):
             fuente = clasificar_url(item["url"])
             fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
             fuentes.append(fuente)
             claims.extend(extraer_claims(item.get("snippet", ""), item))
         conflictos = detectar_contradicciones(claims)
-        confianza = puntuar_confianza(claims, fuentes, conflictos, claim_principal=pregunta)
+        confianza = puntuar_confianza(claims, fuentes, conflictos, claim_principal=consulta)
         if resultado.get("status") != "ok":
             confianza = puntuar_confianza([], [], [])
-    respuesta = generar_respuesta(pregunta, intent, resultado, fuentes, claims, conflictos, confianza)
-    mapa = {x["url"]: x for x in fuentes}
-    sources = [{**x, **mapa.get(x["url"], {"tipo": "DESCONOCIDA", "peso": .3})}
-               for x in resultado.get("results", [])]
-    return {"status": "ok", "intent": intent, "answer": respuesta,
-            "query": construir_query(pregunta) if intent == "CONSULTA" else "",
-            "sources": sources, "claims": claims[:16], "contradictions": conflictos[:8],
-            "confidence": confianza, "research_status": resultado.get("status"),
-            "research_provider": resultado.get("provider"), "engine": "heuristic-python",
-            "external_models_configured": False}
+
+    respuesta = generar_respuesta(
+        pregunta, intent, resultado, fuentes, claims, conflictos, confianza, history=history
+    )
+    mostrar_fuentes = solicita_fuentes(pregunta)
+    return {
+        "status": "ok", "intent": intent, "answer": respuesta,
+        "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
+        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes] if mostrar_fuentes else []),
+        "claims": claims[:16] if mostrar_fuentes else [],
+        "contradictions": conflictos[:8] if mostrar_fuentes else [],
+        "confidence": confianza if mostrar_fuentes else None,
+        "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
+        "engine": "heuristic-python", "external_models_configured": False,
+    }
 
 
 if __name__ == "__main__":
