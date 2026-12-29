@@ -1,11 +1,56 @@
-"""Respuestas concisas y dialogantes; fuentes visibles solo bajo solicitud."""
+"""Respuestas concisas y dialogantes; claims sujetos a respaldo verificable."""
 import re
 import unicodedata
+from urllib.parse import urlparse
+
+PATRONES_NO_CONFIABLES = ("parodia", "satira", "onion", "fringe", "conspiracy")
+TIPOS_RESPALDO_DIRECTO = {"OFICIAL", "PRIMARIA", "CORPORATIVA"}
+RESPUESTA_NO_VERIFICABLE = "No puedo verificarlo con las fuentes disponibles."
+
 
 def solicita_fuentes(texto):
     s = unicodedata.normalize("NFD", texto.lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     return bool(re.search(r"\b(fuentes?|enlaces?|links?|citas?|referencias?|bibliografia|de donde lo sacas|evidencia documental)\b", s))
+
+
+def _dominio(url):
+    return (urlparse(str(url or "")).hostname or "").lower().removeprefix("www.")
+
+
+def _fuente_no_confiable(fuente):
+    url = str((fuente or {}).get("url", "")).lower()
+    host = _dominio(url)
+    return any(p in host or p in url for p in PATRONES_NO_CONFIABLES)
+
+
+def _respaldo_claim(claim, fuentes, confianza, claims):
+    """Política conservadora: clasificación fuerte, dos dominios que repitan el claim o confianza MEDIA+.
+
+    La clasificación de dominio es orientativa, no certifica verdad. Los dominios
+    sospechosos se excluyen siempre. La corroboración exige coincidencia textual
+    normalizada para no confundir claims distintos.
+    """
+    url = str(claim.get("fuente", ""))
+    fuente = next((f for f in fuentes if str(f.get("url", "")) == url), {})
+    if _fuente_no_confiable(fuente) or _fuente_no_confiable({"url": url}):
+        return False
+    if fuente.get("tipo") in TIPOS_RESPALDO_DIRECTO:
+        return True
+
+    texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(claim.get("texto", ""))).lower()).strip()
+    dominios = set()
+    for otro in claims:
+        otro_texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(otro.get("texto", ""))).lower()).strip()
+        otro_url = str(otro.get("fuente", ""))
+        if texto and otro_texto == texto and otro_url and not _fuente_no_confiable({"url": otro_url}):
+            dominio = _dominio(otro_url)
+            if dominio:
+                dominios.add(dominio)
+    if len(dominios) >= 2:
+        return True
+    return (confianza or {}).get("level") in {"MEDIA", "ALTA"}
+
 
 def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza, history=None):
     if intent == "SALUDO":
@@ -27,30 +72,27 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             return "Hasta luego."
         return "De acuerdo."
     if resultados.get("status") != "ok":
-        return "No pude consultar fuentes ahora. No puedo verificarlo con la información disponible."
+        return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     if solicita_fuentes(pregunta):
         from perspective_builder import construir_perspectiva
         lineas = ["CONTRASTE DE FUENTES"]
         for f in fuentes[:6]:
             titulo = f.get("title") or "Fuente"
-            lineas.append(f"- [{f.get('tipo', 'DESCONOCIDA')}] {titulo}: {f.get('url', '')}")
-        lineas.extend(["", "SÍNTESIS H27", construir_perspectiva(fuentes, claims, contradicciones),
+            tipo = "NO_CONFIABLE" if _fuente_no_confiable(f) else f.get("tipo", "DESCONOCIDA")
+            lineas.append(f"- [{tipo}] {titulo}: {f.get('url', '')}")
+        claims_respaldo = [c for c in claims if _respaldo_claim(c, fuentes, confianza, claims)]
+        sintesis = construir_perspectiva(fuentes, claims_respaldo, contradicciones) if claims_respaldo else RESPUESTA_NO_VERIFICABLE
+        lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
         return "\n".join(lineas)
     if not claims:
-        return "No puedo verificarlo con las fuentes disponibles."
+        return RESPUESTA_NO_VERIFICABLE
     if contradicciones:
         return "Las fuentes discrepan. No hay base suficiente para una conclusión firme."
-    textos, vistos = [], set()
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
-        if frase and frase.lower() not in vistos:
-            vistos.add(frase.lower())
-            textos.append(frase)
-        if len(textos) == 1:
-            break
-    if not textos:
-        return "No puedo verificarlo con las fuentes disponibles."
-    if confianza.get("level") == "BAJA":
-        return textos[0] + " La evidencia disponible es limitada."
-    return textos[0]
+        if frase and _respaldo_claim(claim, fuentes, confianza, claims):
+            if confianza.get("level") == "BAJA":
+                return frase + " La evidencia disponible es limitada."
+            return frase
+    return RESPUESTA_NO_VERIFICABLE
