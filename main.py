@@ -42,7 +42,7 @@ _LAST_CLEANUP = time.monotonic()
 async def enforce_rate_limit(request: Request, call_next):
     global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" and path not in {"/health", "/ready"} else None
+    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" else None
     if limit is not None:
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
