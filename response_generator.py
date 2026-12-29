@@ -81,7 +81,18 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             tipo = "NO_CONFIABLE" if _fuente_no_confiable(f) else f.get("tipo", "DESCONOCIDA")
             lineas.append(f"- [{tipo}] {titulo}: {f.get('url', '')}")
         claims_respaldo = [c for c in claims if _respaldo_claim(c, fuentes, confianza, claims)]
-        sintesis = construir_perspectiva(fuentes, claims_respaldo, contradicciones) if claims_respaldo else RESPUESTA_NO_VERIFICABLE
+        variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
+        contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
+        if variaciones and not contradicciones_reales:
+            variacion = max(variaciones, key=lambda x: max(x.get("timestamp_a", ""), x.get("timestamp_b", "")))
+            reciente = variacion["claim_b"] if variacion.get("timestamp_b", "") >= variacion.get("timestamp_a", "") else variacion["claim_a"]
+            marca = max(variacion.get("timestamp_a", ""), variacion.get("timestamp_b", ""))
+            sintesis = (f"Según la marca temporal más reciente ({marca}), {reciente.get('texto', '').strip()}"
+                        if _respaldo_claim(reciente, fuentes, confianza, claims)
+                        else RESPUESTA_NO_VERIFICABLE)
+        else:
+            sintesis = (construir_perspectiva(fuentes, claims_respaldo, contradicciones_reales)
+                        if claims_respaldo else RESPUESTA_NO_VERIFICABLE)
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
         return "\n".join(lineas)
