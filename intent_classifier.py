@@ -47,7 +47,7 @@ def _distancia_edicion_uno(a, b):
 
 
 def classify_intent(texto):
-    t = re.sub(r"\\s+", " ", _normalizar(texto)).strip()
+    t = re.sub(r"\s+", " ", _normalizar(texto)).strip()
     if t in SALUDOS:
         return "SALUDO"
     if t in META:
