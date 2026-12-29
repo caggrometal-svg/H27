@@ -11,7 +11,7 @@ RESPUESTA_NO_VERIFICABLE = "No puedo verificarlo con las fuentes disponibles."
 def solicita_fuentes(texto):
     s = unicodedata.normalize("NFD", texto.lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    return bool(re.search(r"\b(fuentes?|enlaces?|links?|citas?|referencias?|bibliografia|de donde lo sacas|evidencia documental)\b", s))
+    return bool(re.search(r"\\b(fuentes?|enlaces?|links?|citas?|referencias?|bibliografia|de donde lo sacas|evidencia documental)\\b", s))
 
 
 def _dominio(url):
@@ -38,10 +38,10 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     if fuente.get("tipo") in TIPOS_RESPALDO_DIRECTO:
         return True
 
-    texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(claim.get("texto", ""))).lower()).strip()
+    texto = re.sub(r"\\W+", " ", unicodedata.normalize("NFKC", str(claim.get("texto", ""))).lower()).strip()
     dominios = set()
     for otro in claims:
-        otro_texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(otro.get("texto", ""))).lower()).strip()
+        otro_texto = re.sub(r"\\W+", " ", unicodedata.normalize("NFKC", str(otro.get("texto", ""))).lower()).strip()
         otro_url = str(otro.get("fuente", ""))
         if texto and otro_texto == texto and otro_url and not _fuente_no_confiable({"url": otro_url}):
             dominio = _dominio(otro_url)
@@ -56,11 +56,14 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if intent == "SALUDO":
         return "Hola. ¿Qué quieres revisar?"
     if intent == "META":
-        p = pregunta.lower()
+        p = unicodedata.normalize("NFD", pregunta.lower())
+        p = "".join(c for c in p if unicodedata.category(c) != "Mn")
+        if "nombre" in p or "llamas" in p or "who are you" in p or "what is your name" in p or "what's your name" in p:
+            return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
         if "online" in p or "conect" in p:
             return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo. ¿Qué necesitas?"
         if "entiend" in p:
-            return "Puedo seguir el contexto escrito, aunque no tengo comprensión general. ¿Qué quieres aclarar?"
+            return "Puedo seguir el contexto escrito y mantener el hilo de la conversación. ¿Qué quieres aclarar?"
         if "funcion" in p or "haces" in p or "sirves" in p:
             return "Soy H27, un motor local de análisis escéptico. Contrasto afirmaciones con evidencia disponible."
         return "Soy H27, un motor local de análisis escéptico. Puedo analizar afirmaciones y contrastar evidencia disponible."
@@ -95,7 +98,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         if claims_respaldo else RESPUESTA_NO_VERIFICABLE)
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
-        return "\n".join(lineas)
+        return "\\n".join(lineas)
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
