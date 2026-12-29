@@ -23,7 +23,7 @@ jobs:
           EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          conclusion=$(gh run list --workflow=tests.yml --branch=main --limit=1 --json conclusion,headSha --jq ".[] | select(.headSha == \\"$EXPECTED_SHA\\") | .conclusion" | head -n 1)
+          conclusion=$(gh run list --workflow=tests.yml --branch=main --limit=1 --json conclusion,headSha --jq '.[] | select(.headSha == env.EXPECTED_SHA) | .conclusion' | head -n 1)
           if [ "$conclusion" != "success" ]; then
             echo "ABORT: CI for $EXPECTED_SHA is not successful (conclusion=$conclusion)"
             exit 1
