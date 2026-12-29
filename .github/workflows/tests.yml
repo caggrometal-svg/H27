@@ -10,6 +10,15 @@ on:
       - "README.md"
       - "web/**"
       - ".github/workflows/tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "*.py"
+      - "tests/**"
+      - "requirements.txt"
+      - "README.md"
+      - "web/**"
+      - ".github/workflows/tests.yml"
   workflow_dispatch:
 
 concurrency:
@@ -58,6 +67,7 @@ jobs:
           grep -q 'no una probabilidad científica' README.md
 
   security-live:
+    if: github.event_name != 'pull_request'
     name: Production rate limit and CORS
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -163,6 +173,7 @@ jobs:
           PY
 
   production-smoke:
+    if: github.event_name != 'pull_request'
     name: Four production chat queries
     needs: security-live
     runs-on: ubuntu-latest
