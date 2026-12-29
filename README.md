@@ -48,6 +48,13 @@ Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad 
 - `workflow_dispatch` es un override manual reservado para emergencias. Quien lo ejecute debe registrar el motivo y comprobar manualmente el estado de CI antes de distribuir el APK.
 - En cada compilación, el workflow sustituye el identificador de caché de Capacitor por `build-<SHA-corto>`. Así cada APK solicita un documento WebView con una URL distinta y evita reutilizar el identificador fijo de compilaciones anteriores.
 
+## Auditoría de dependencias
+
+- El proyecto Android utiliza `package-lock.json`; instalar con `npm ci`, no con `npm install` en los builds reproducibles.
+- Ejecutar `npm audit --audit-level=high` para dependencias JavaScript.
+- Ejecutar `pip-audit -r requirements.txt` para dependencias Python.
+- El override de `tar` bajo `@capacitor/cli` mantiene una versión corregida frente al aviso de seguridad detectado por npm. El CI valida la instalación bloqueada y la carga de Capacitor CLI antes de aceptar el resultado de la auditoría.
+
 ## Health check de Render
 
 El endpoint de producción es `https://h27.onrender.com/health` y debe responder HTTP 200.
