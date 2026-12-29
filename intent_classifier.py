@@ -8,16 +8,20 @@ META = {
     "quien eres", "que haces", "como funcionas", "para que sirves",
     "estas online", "estas conectado", "estas conectada", "sigues ahi",
     "me entiendes", "funcionas", "estas disponible", "puedes hablar",
+    "tu nombre", "como te llamas", "cual es tu nombre", "como te puedo llamar",
+    "quien eres tu", "eres h27", "nombre tienes",
     "who are you", "what are you", "what do you do", "how do you work",
-    "are you online", "are you there"
+    "are you online", "are you there", "what is your name", "what's your name"
 }
 CORTESIA = {"gracias", "muchas gracias", "vale", "ok", "okay", "entiendo",
             "perfecto", "de acuerdo", "listo", "adios", "hasta luego"}
+
 
 def _normalizar(texto):
     texto = unicodedata.normalize("NFD", texto.lower())
     texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
     return re.sub(r"[^a-z0-9 ]", " ", texto)
+
 
 def _distancia_edicion_uno(a, b):
     """True si dos palabras difieren en una inserción, borrado o sustitución."""
@@ -47,13 +51,18 @@ def _distancia_edicion_uno(a, b):
 
 
 def classify_intent(texto):
-    t = re.sub(r"\s+", " ", _normalizar(texto)).strip()
+    t = re.sub(r"\\s+", " ", _normalizar(texto)).strip()
     if t in SALUDOS:
         return "SALUDO"
     if t in META:
         return "META"
     if t in CORTESIA:
         return "CORTESIA"
+    # Reconoce preguntas directas sobre identidad aunque incluyan puntuación
+    # o pequeñas variaciones de formulación.
+    if t in {"tu nombre", "como te llamas", "cual es tu nombre",
+             "como te puedo llamar", "quien eres tu", "eres h27"}:
+        return "META"
     # Tolera un error tipográfico en mensajes breves de una sola palabra.
     # No se aplica a frases ni a tickers con separadores, como H9LA:GR.
     if len(t.split()) == 1 and 3 <= len(t) <= 6:
