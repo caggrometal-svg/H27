@@ -2,14 +2,6 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, h27/dialogo-contraste-fuentes]
-    paths:
-      - "capacitor.config.ts"
-      - "package.json"
-      - "package-lock.json"
-      - "web/**"
-      - ".github/workflows/build-apk.yml"
   workflow_run:
     workflows: ["H27 Tests and Production Verification"]
     types: [completed]
@@ -17,15 +9,35 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  verify-ci:
+    if: ${{ github.event_name == 'workflow_run' }}
+    name: Require green CI for exact main commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the completed CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          conclusion=$(gh run list --workflow=tests.yml --branch=main --limit=1 --json conclusion,headSha --jq ".[] | select(.headSha == \\"$EXPECTED_SHA\\") | .conclusion" | head -n 1)
+          if [ "$conclusion" != "success" ]; then
+            echo "ABORT: CI for $EXPECTED_SHA is not successful (conclusion=$conclusion)"
+            exit 1
+          fi
+          echo "CI success verified for $EXPECTED_SHA"
+
   build-apk:
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    needs: [verify-ci]
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (needs.verify-ci.result == 'success' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')) }}
     name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout source commit
+      - name: Checkout verified source commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -38,8 +50,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Generate unique WebView cache key
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          SHORT_SHA="${BUILD_SHA:0:7}"
+          sed -i "s/responsive-20261228/build-$SHORT_SHA/" capacitor.config.ts
+          grep -q "h27_apk=build-$SHORT_SHA" capacitor.config.ts
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Generate Android project
         run: npx cap add android
       - name: Sync web assets
