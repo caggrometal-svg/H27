@@ -12,5 +12,10 @@
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "^8.0.2"
+    }
   }
 }
