@@ -318,7 +318,11 @@ jobs:
           assert "PERSPECTIVA H27" not in q3["answer"] and "http" not in q3["answer"]
           assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
-          assert "OFICIAL" in types and "ALTERNATIVA" in types, types
+          # Source labels describe domain provenance, not viewpoint. Fact-checking
+          # outlets are not automatically "ALTERNATIVA"; require source diversity
+          # and at least one official or primary source instead.
+          assert len(types) >= 2, types
+          assert {"OFICIAL", "PRIMARIA"} & types, types
           assert "SÍNTESIS H27" in q4["answer"]
           assert q4["confidence"] is not None
           print("Q1-Q4 conversational and source-disclosure assertions passed")
