@@ -15,7 +15,7 @@ from query_builder import construir_query
 from search_client import buscar
 from source_classifier import clasificar_url
 from claim_extractor import extraer_claims
-from contradiction_detector import detectar_contradicciones
+from contradiction_detector import detectar_contradicciones, detectar_variaciones_temporales
 from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
 
