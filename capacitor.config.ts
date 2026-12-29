@@ -5,7 +5,8 @@ const config: CapacitorConfig = {
   appName: "H27 Honestidad27",
   webDir: "web",
   server: {
-    url: "https://h27.onrender.com",
+    // New URL per Android build forces WebView to request the current HTML document.
+    url: "https://h27.onrender.com/?h27_apk=responsive-20261228",
     androidScheme: "https"
   }
 };
