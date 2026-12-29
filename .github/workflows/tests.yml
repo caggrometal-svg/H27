@@ -200,25 +200,23 @@ jobs:
           run_query Q1 "hola"
           run_query Q2 "quién eres"
           run_query Q3 "la tierra es plana"
-          run_query Q4 "la vacuna mRNA modifica el ADN humano"
+          run_query Q4 "la vacuna mRNA modifica el ADN humano, dame fuentes"
           python - <<'PY'
           import json
           q1, q2, q3, q4 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 5)]
           assert q1["intent"] == "SALUDO" and q1["research_status"] == "skipped"
           assert q1["sources"] == [] and q1["claims"] == [] and q1["query"] == ""
-          assert q1["confidence"]["breakdown"] == []
+          assert q1["confidence"] is None and "Hola." in q1["answer"]
           assert q2["intent"] == "META" and q2["research_status"] == "skipped"
-          assert q2["sources"] == [] and q2["confidence"]["breakdown"] == []
-          assert q3["research_status"] == "ok" and q3["confidence"]["level"] != "ALTA"
-          assert q3["contradictions"], q3["contradictions"]
-          assert "PERSPECTIVA H27" in q3["answer"]
-          keys = {"fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "razon"}
-          assert all(set(x) == keys for x in q3["confidence"]["breakdown"])
-          assert all("jaccard" in x for x in q3["confidence"]["breakdown"])
-          assert q4["research_status"] == "ok" and "PERSPECTIVA H27" in q4["answer"]
+          assert q2["sources"] == [] and q2["confidence"] is None
+          assert "Soy H27" in q2["answer"] and "HECHOS VERIFICABLES" not in q2["answer"]
+          assert q3["research_status"] == "ok"
+          assert q3["sources"] == [] and q3["claims"] == [] and q3["confidence"] is None
+          assert "PERSPECTIVA H27" not in q3["answer"] and "http" not in q3["answer"]
+          assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
           assert "OFICIAL" in types and "ALTERNATIVA" in types, types
-          assert "Contraste de procedencia" in q4["answer"]
-          assert all(set(x) == keys for x in q4["confidence"]["breakdown"])
-          print("Q1-Q4 semantic and schema assertions passed")
+          assert "SÍNTESIS H27" in q4["answer"]
+          assert q4["confidence"] is not None
+          print("Q1-Q4 conversational and source-disclosure assertions passed")
           PY
