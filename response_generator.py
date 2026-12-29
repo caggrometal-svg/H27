@@ -87,8 +87,18 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "\n".join(lineas)
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
-    if contradicciones:
+    variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
+    contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
+    if contradicciones_reales:
         return "Las fuentes discrepan. No hay base suficiente para una conclusión firme."
+    if variaciones:
+        variacion = max(variaciones, key=lambda x: max(x.get("timestamp_a", ""), x.get("timestamp_b", "")))
+        a, b = variacion["claim_a"], variacion["claim_b"]
+        reciente = b if variacion.get("timestamp_b", "") >= variacion.get("timestamp_a", "") else a
+        marca = max(variacion.get("timestamp_a", ""), variacion.get("timestamp_b", ""))
+        if _respaldo_claim(reciente, fuentes, confianza, claims):
+            return f"Según la marca temporal más reciente ({marca}), {reciente.get('texto', '').strip()}"
+        return RESPUESTA_NO_VERIFICABLE
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
         if frase and _respaldo_claim(claim, fuentes, confianza, claims):
