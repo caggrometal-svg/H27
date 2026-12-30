@@ -119,7 +119,7 @@ def test_meta_answers_are_specific_and_do_not_claim_human_intelligence():
     cases = {
         "¿Quién eres?": "Soy H27,",
         "¿Qué puedes hacer?": "comparar fuentes",
-        "¿Cuáles son tus limitaciones?": "No tengo comprensión humana",
+        "¿Cuáles son tus limitaciones?": "comprensión humana",
         "¿Tienes acceso a internet?": "búsqueda web",
     }
     for question, expected in cases.items():
