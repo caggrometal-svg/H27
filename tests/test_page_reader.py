@@ -108,3 +108,58 @@ def test_read_page_enforces_response_byte_limit(monkeypatch):
     result = asyncio.run(run())
     assert result["page_status"] == "page_too_large"
     assert result["page_text"] == ""
+
+
+def test_onion_url_validation_requires_onion_host_and_safe_scheme():
+    assert page_reader._validate_onion_url(
+        "http://examplehiddenservice.onion/"
+    )
+    assert page_reader._validate_onion_url("https://example.org/") is None
+    assert page_reader._validate_onion_url("http://127.0.0.1/") is None
+    assert page_reader._validate_onion_url("http://user:pass@hidden.onion/") is None
+    assert page_reader._validate_onion_url("http://hidden.onion:8080/") is None
+
+
+def test_onion_reader_blocks_redirects_outside_tor_namespace():
+    async def handler(request):
+        return httpx.Response(
+            302,
+            headers={"location": "https://example.org/"},
+            request=request,
+        )
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await page_reader.read_onion_page(
+                "http://hiddenservice123.onion/", client=client
+            )
+
+    result = asyncio.run(run())
+    assert result["page_status"] == "blocked_non_onion_redirect"
+    assert result["page_text"] == ""
+
+
+def test_onion_reader_extracts_page_text_through_injected_tor_transport():
+    async def handler(request):
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/html; charset=utf-8"},
+            content=(
+                "<html><head><title>Onion research</title></head>"
+                "<body><main><p>Archived documents describe the original event.</p>"
+                "<script>malicious_js()</script></main></body></html>"
+            ),
+            request=request,
+        )
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await page_reader.read_onion_page(
+                "http://hiddenservice123.onion/", client=client
+            )
+
+    result = asyncio.run(run())
+    assert result["page_status"] == "tor_read"
+    assert result["page_title"] == "Onion research"
+    assert "Archived documents describe the original event" in result["page_text"]
+    assert "malicious_js" not in result["page_text"]
