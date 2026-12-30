@@ -536,3 +536,54 @@ h1 {
   .principles { margin-top: 8px; }
   .intro-note { margin-top: 7px; }
 }
+
+
+/* H27 UI refinement: compact conversation-first layout and editable AI identity */
+.name-edit {
+  width: 28px;
+  height: 28px;
+  margin-left: 7px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #34483c;
+  border-radius: 50%;
+  background: #17221c;
+  color: #b4d0bb;
+  font-size: 16px;
+  line-height: 1;
+}
+.name-edit:hover { border-color: #8eaf99; background: #203027; }
+.chat-layout { min-height: calc(100dvh - 52px); }
+.conversation {
+  flex: 1 1 auto;
+  min-height: 120px;
+  padding: 12px 0 10px;
+  justify-content: flex-start;
+}
+.message { max-width: 94%; }
+.message.user .message-body {
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.message.assistant .message-body {
+  padding-left: 11px;
+  font-size: 12px;
+  line-height: 1.62;
+}
+.message-meta { margin-bottom: 5px; font-size: 9px; }
+.composer { margin-top: 8px; }
+.footer { padding-top: 7px; padding-bottom: 5px; }
+.name-panel { border-radius: 15px; }
+.name-panel h2 { margin-top: 10px; font-size: 21px; }
+.name-panel .settings-copy { margin: 12px 0 16px; }
+.name-panel .settings-actions { margin-top: 15px; }
+.name-panel .primary-button { min-height: 42px; border-radius: 999px; }
+@media (max-width: 620px) {
+  .topbar { flex-basis: 48px; height: 48px; min-height: 48px; }
+  .chat-layout { min-height: calc(100dvh - 48px); }
+  .conversation { min-height: 100px; padding-top: 10px; }
+  .composer { margin-top: 6px; }
+  .message { max-width: 97%; }
+}
