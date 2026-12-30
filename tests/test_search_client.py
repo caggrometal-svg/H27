@@ -225,3 +225,36 @@ def test_duckduckgo_fails_after_three_persistent_202_responses(monkeypatch):
     with pytest.raises(httpx.HTTPStatusError):
         asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
     assert client.calls == 3
+
+
+def test_clawifi_http_error_log_includes_stage_and_status(capsys):
+    import httpx
+    import search_client
+    import time
+
+    response = httpx.Response(
+        429,
+        request=httpx.Request("POST", "https://api.clawifi.dev/mcp"),
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        search_client._clawifi_raise_for_status(response, "tools_call", time.monotonic())
+
+    logged = capsys.readouterr().out
+    assert '"provider": "Clawifi"' in logged
+    assert '"stage": "tools_call"' in logged
+    assert '"http_status": 429' in logged
+
+
+def test_adn_relevance_requires_molecular_context():
+    unrelated = [{
+        "title": "ADN Advanced Digital Network Distribution",
+        "url": "https://example.org/company",
+        "snippet": "IT services and consulting company.",
+    }]
+    relevant = [{
+        "title": "Ácido desoxirribonucleico (ADN)",
+        "url": "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn",
+        "snippet": "El ADN almacena información genética.",
+    }]
+    assert _filter_relevant(unrelated, "Qué es el ADN?") == []
+    assert _filter_relevant(relevant, "Qué es el ADN?") == relevant
