@@ -49,7 +49,9 @@ def test_claim_extractor_captures_vaccine_and_dna_in_separate_sentences():
         snippet,
         {"url": "https://vaccination-info.europa.eu/es/preguntas-y-respuestas"},
     )
+    import re
     assert any(
-        {"adn", "arnm"} <= set(claim["texto"].lower().replace("í", "i").split())
+        re.search(r"\badn\b", claim["texto"].lower())
+        and re.search(r"\barnm\b", claim["texto"].lower())
         for claim in claims
     )
