@@ -56,3 +56,17 @@ def test_synthesis_does_not_claim_official_sources_are_more_truthful():
     summary = construir_perspectiva(sources, claims, [])
     assert "La procedencia no determina la verdad" in summary
     assert "Pesan más las fuentes" not in summary
+
+
+def test_two_subdomains_of_one_organization_are_not_independent():
+    a = "https://archive.agency.gov/report"
+    b = "https://research.agency.gov/study"
+    claims = [
+        {"texto": CLAIM, "fuente": a},
+        {"texto": CLAIM, "fuente": b},
+    ]
+    sources = [
+        {"url": a, "tipo": "OFICIAL", "peso": 0.5},
+        {"url": b, "tipo": "OFICIAL", "peso": 0.5},
+    ]
+    assert _respaldo_claim(claims[0], sources, {}, claims) is False
