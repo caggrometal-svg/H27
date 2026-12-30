@@ -575,22 +575,22 @@ async def buscar(query):
             and re.search(r"\b(adn|dna)\b", query, re.I)):
         relevance_query = query + " vacuna mRNA ARNm ADN núcleo citoplasma mecanismo"
         searches = [
-            "vacunas ARNm no modifican ADN humano mecanismo núcleo citoplasma fuente oficial OMS CDC NIH",
-            "mRNA vaccines do not alter human DNA mechanism nucleus cytoplasm official CDC NIH FDA",
+            "vacunas ARNm ADN humano mecanismo núcleo citoplasma estudios primarios datos resultados negativos críticas metodológicas",
+            "mRNA vaccines human DNA mechanism nucleus cytoplasm primary research independent replication methodological critiques",
         ]
     elif re.search(r"\b(adn|dna)\b", query, re.I):
         relevance_query = query + " ácido desoxirribonucleico DNA genética"
         searches = [
-            "ADN ácido desoxirribonucleico definición genética site:genome.gov",
-            "DNA deoxyribonucleic acid definition genetics",
+            "ADN ácido desoxirribonucleico definición estructura genética documentos científicos",
+            "DNA deoxyribonucleic acid definition molecular structure genetics primary research",
         ]
     elif re.search(r"\btierra\s+plana\b", query, re.I):
         relevance_query = (
             query + " forma shape esferoide esférica oblate spheroid geoide geoid geodesia"
         )
         searches = [
-            "site:science.nasa.gov/earth/facts/earth-shape Earth shape oblate spheroid",
-            "site:geodesy.noaa.gov Earth oblate spheroid ellipsoid geoid gravity",
+            "forma Tierra mediciones geodésicas esferoide oblato geoide datos gravimétricos",
+            "Earth shape geodesy measurements oblate spheroid geoid gravity datasets independent research",
         ]
     else:
         searches = [
