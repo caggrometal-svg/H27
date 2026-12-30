@@ -194,7 +194,7 @@ def test_ahmia_search_reports_http_token_markup_and_onion_count(monkeypatch, cap
             return False
 
         async def get(self, url, params=None):
-            if url.endswith("/"):
+            if not url.endswith("/search/"):
                 return FakeResponse(
                     '<form id="searchForm"><input type="hidden" name="csrf" value="abc"></form>'
                 )
