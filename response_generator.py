@@ -128,15 +128,16 @@ def _contenido_duplicado(fuente_a, fuente_b):
 
 
 def _dominios_independientes_fuentes(fuentes):
-    domains, distinct_sources = set(), []
+    domains, seen_sources = set(), []
     for fuente in fuentes or []:
         domain = _dominio_independiente(fuente.get("url", ""))
-        if not domain or domain in domains:
-            continue
-        if any(_contenido_duplicado(fuente, prior) for prior in distinct_sources):
+        duplicate_content = any(
+            _contenido_duplicado(fuente, prior) for prior in seen_sources
+        )
+        seen_sources.append(fuente)
+        if not domain or domain in domains or duplicate_content:
             continue
         domains.add(domain)
-        distinct_sources.append(fuente)
     return domains
 
 
