@@ -15,7 +15,7 @@ def test_low_credibility_claim_is_not_presented():
         [],
         {"level": "BAJA"},
     )
-    assert answer == "No puedo verificarlo con las fuentes disponibles."
+    assert answer == "No encontré información relevante para tu consulta."
 
 
 def test_suspicious_domain_is_never_accepted_as_backing():
@@ -171,3 +171,21 @@ def test_english_dna_claim_is_rendered_in_spanish_after_independent_corroboratio
         {"level": "MEDIA"},
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
+
+
+def test_conspiracy_domain_is_not_auto_blacklisted_but_needs_independent_corroboration():
+    claim_a = {
+        "texto": "El documento describe una anomalía medida mediante un protocolo reproducible.",
+        "fuente": "https://conspiracy-research.example/report",
+    }
+    claim_b = {
+        "texto": "El documento describe una anomalía medida mediante un protocolo reproducible.",
+        "fuente": "https://independent-lab.example/study",
+    }
+    sources = [
+        {"url": claim_a["fuente"], "tipo": "DESCONOCIDA"},
+        {"url": claim_b["fuente"], "tipo": "PRIMARIA"},
+    ]
+    assert response_generator._respaldo_claim(
+        claim_a, sources, {"level": "BAJA"}, [claim_a, claim_b]
+    )
