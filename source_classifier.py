@@ -1,6 +1,6 @@
 """Clasificación orientativa por dominio; no certifica veracidad."""
 from urllib.parse import urlparse
-PESOS={"OFICIAL":1.0,"PRIMARIA":1.0,"MEDIATICA":0.8,"ALTERNATIVA":0.5,"CORPORATIVA":0.4,"DESCONOCIDA":0.3}
+PESOS={"OFICIAL":0.5,"PRIMARIA":0.5,"MEDIATICA":0.5,"ALTERNATIVA":0.5,"CORPORATIVA":0.5,"DESCONOCIDA":0.5}
 MEDIOS={"reuters.com","apnews.com","bbc.com","bbc.co.uk","theguardian.com","nytimes.com","washingtonpost.com","elpais.com","latercera.com","emol.com","biobiochile.cl","dw.com","france24.com","cnn.com","npr.org"}
 ALTERNATIVAS={"medium.com","substack.com","reddit.com","wordpress.com","blogspot.com","ifmnoticias.com"}
 SERVICIOS_OFICIALES={"ahmia.fi","torproject.org"}
