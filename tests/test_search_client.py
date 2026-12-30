@@ -148,3 +148,21 @@ def test_expanded_query_retries_exact_user_wording(monkeypatch):
     )
     assert rows == expected
     assert provider == "WebRouter"
+
+
+def test_adn_search_accepts_english_dna_results():
+    rows = [{
+        "title": "What is DNA? Deoxyribonucleic acid",
+        "url": "https://example.org/dna",
+        "snippet": "DNA stores genetic information.",
+    }]
+    assert _filter_relevant(rows, "Qe es el adn?") == rows
+
+
+def test_adn_search_rejects_unrelated_hola_vpn_result():
+    rows = [{
+        "title": "Hola VPN - Your Website Unblocker",
+        "url": "https://hola.org/",
+        "snippet": "Unblock websites with Hola VPN.",
+    }]
+    assert _filter_relevant(rows, "Qe es el adn?") == []
