@@ -281,6 +281,7 @@ def test_copied_geodesy_pages_do_not_trigger_static_earth_synthesis():
         {"url": "https://first.example/earth", "snippet": repeated},
         {"url": "https://second.example/copied", "snippet": repeated},
     ]
-    assert _sintesis_tierra_forma(
+    answer = _sintesis_tierra_forma(
         "¿La Tierra es plana?", sources, [], {"score": 1.0}
-    ) is None
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
