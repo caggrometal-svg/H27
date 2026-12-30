@@ -3,8 +3,11 @@
 Tor es opcional: el módulo permanece inactivo salvo H27_TOR_ENABLED=true.
 No descarga ni ejecuta contenido de los sitios encontrados.
 """
+import asyncio
 import json
 import os
+import re
+import unicodedata
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
@@ -20,7 +23,8 @@ TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 def _audit_log(http_status=None, form_token_detected=False,
                result_markup_detected=False, onion_url_count=0,
-               status="unavailable", error=None, query_attempts=0):
+               status="unavailable", error=None, query_attempts=0,
+               query_exact=None, socks_status=None):
     print(json.dumps({
         "event": "ahmia_search",
         "http_status": http_status,
@@ -28,9 +32,42 @@ def _audit_log(http_status=None, form_token_detected=False,
         "result_markup_detected": bool(result_markup_detected),
         "onion_url_count": int(onion_url_count),
         "query_attempts": int(query_attempts),
+        "query_exact": query_exact,
+        "socks_status": socks_status,
         "status": status,
         "error": error,
     }, ensure_ascii=False), flush=True)
+
+
+_STOPWORDS = set("""
+a al algo algunas algunos ante antes como con contra cual cuando de del desde
+donde dos el ella ellas ellos en entre era es esa ese esta este esto fue ha han
+hasta hay la las le les lo los mas me mi mis mucho muy ni no o para pero por
+porque que quien se sin sobre su sus te tiene un una uno y ya busca buscar
+servicio servicios oculto ocultos relacionado relacionados sobre acerca
+""".split())
+
+
+def _clean_ahmia_query(query):
+    value = unicodedata.normalize("NFKD", str(query or "").lower())
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    words = re.findall(r"[a-z0-9]{3,}", value)
+    return " ".join(word for word in words if word not in _STOPWORDS)
+
+
+async def _probe_socks(proxy):
+    parsed = urlparse(proxy)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or 0
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port), timeout=1.5
+        )
+        writer.close()
+        await writer.wait_closed()
+        return "active"
+    except Exception:
+        return "unreachable"
 
 
 def tor_enabled():
@@ -173,7 +210,8 @@ async def buscar_tor(query):
                 "result_markup_detected": False, "onion_url_count": 0,
                 "query_attempts": 0}
 
-    query = " ".join(str(query or "").split())[:300]
+    original_query = " ".join(str(query or "").split())[:300]
+    query = _clean_ahmia_query(original_query)[:300]
     if not query:
         return {"status": "unavailable", "provider": "Tor/Ahmia", "results": [],
                 "http_status": None, "form_token_detected": False,
@@ -184,9 +222,11 @@ async def buscar_tor(query):
     http_status = None
     token_detected = False
     result_markup_detected = False
-    query_variants = [query]
-    if any(term in query.lower() for term in ("seguridad", "ciberseguridad", "informatica")):
-        query_variants.extend(["security", "cybersecurity", "infosec"])
+    query_variants = [query] if query else []
+    lowered = query.lower()
+    if any(term in lowered for term in ("seguridad", "ciberseguridad", "informatica")):
+        query_variants.extend(["security", "cybersecurity", "information security", "infosec"])
+    query_variants = list(dict.fromkeys(q for q in query_variants if q))
     try:
         parsed_proxy = urlparse(proxy)
         proxy_port = parsed_proxy.port
@@ -201,6 +241,17 @@ async def buscar_tor(query):
         return {
             "status": "unavailable", "provider": "Ahmia/Tor",
             "results": [], "error": error, "http_status": None,
+            "form_token_detected": False, "result_markup_detected": False,
+            "onion_url_count": 0, "query_attempts": 0,
+        }
+    socks_status = await _probe_socks(proxy)
+    _audit_log(query_exact=query, socks_status=socks_status,
+               status="connecting" if socks_status == "active" else "unavailable",
+               error=None if socks_status == "active" else "tor_socks_unreachable")
+    if socks_status != "active":
+        return {
+            "status": "unavailable", "provider": "Ahmia/Tor", "results": [],
+            "error": "tor_socks_unreachable", "http_status": None,
             "form_token_detected": False, "result_markup_detected": False,
             "onion_url_count": 0, "query_attempts": 0,
         }
@@ -241,6 +292,8 @@ async def buscar_tor(query):
             query_used = ""
             for search_query in query_variants:
                 attempts_used += 1
+                _audit_log(query_exact=search_query, socks_status=socks_status,
+                           status="query_sent", query_attempts=attempts_used)
                 response = await client.get(
                     base + "/search/",
                     params={"q": search_query, token_parser.token_name: token_parser.token_value},
@@ -271,6 +324,8 @@ async def buscar_tor(query):
             status=status,
             error=error,
             query_attempts=attempts_used,
+            query_exact=query_used or (query_variants[-1] if query_variants else ""),
+            socks_status=socks_status,
         )
         result = {
             "status": status, "provider": "Ahmia/Tor", "results": results,
@@ -278,6 +333,8 @@ async def buscar_tor(query):
             "result_markup_detected": result_markup_detected,
             "onion_url_count": len(results), "query_attempts": attempts_used,
             "query_used": query_used,
+            "query_exact": query_used,
+            "socks_status": socks_status,
         }
         if error:
             result["error"] = error
