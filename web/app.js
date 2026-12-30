@@ -10,7 +10,7 @@ const AI_NAME_KEY="h27_ai_name";
 let aiName=(localStorage.getItem(AI_NAME_KEY)||"H27").trim().slice(0,32)||"H27";
 const nameDialog=$("name-dialog"),nameInput=$("ai-name"),nameForm=$("name-form");
 function openNameDialog(){nameInput.value=aiName;nameDialog.hidden=false;requestAnimationFrame(()=>{nameInput.focus();nameInput.select();});}
-function saveAiName(value){aiName=(value||"").trim().replace(/\\s+/g," ").slice(0,32)||"H27";try{localStorage.setItem(AI_NAME_KEY,aiName);}catch(_){}nameDialog.hidden=true;}
+function saveAiName(value){aiName=(value||"").trim().replace(/\s+/g," ").slice(0,32)||"H27";try{localStorage.setItem(AI_NAME_KEY,aiName);}catch(_){}nameDialog.hidden=true;}
 nameForm.addEventListener("submit",e=>{e.preventDefault();saveAiName(nameInput.value);});
 $("rename-ai").addEventListener("click",openNameDialog);
 function status(t,mode){$("status-text").textContent=t;$("status").className="status"+(mode?" "+mode:"");}
