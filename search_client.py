@@ -509,11 +509,17 @@ def _filter_tor_relevant(items, query):
         "redes", "sistemas",
     }
     strong_phrases = (
-        "cybersecurity", "ciberseguridad", "infosec",
-        "information security", "computer security",
-        "network security", "seguridad informatica",
-        "seguridad de la informacion",
+        "cybersecurity", "cyber security", "ciberseguridad", "infosec",
+        "information security", "computer security", "network security",
+        "seguridad informatica", "seguridad de la informacion",
+        "penetration testing", "vulnerability research", "malware analysis",
+        "digital forensics",
     )
+    context_signals = context_signals | {
+        "research", "investigation", "resources", "tools", "defensive",
+        "testing", "audit", "auditing", "incident", "response", "privacy",
+        "exploit", "exploitation", "patch", "hardening", "osint",
+    }
     kept = []
     for item in items or []:
         title = str(item.get("title") or "")
@@ -524,10 +530,12 @@ def _filter_tor_relevant(items, query):
         domain_hits = sorted(tokens & domain_signals)
         context_hits = sorted(tokens & context_signals)
         phrase_hit = next((phrase for phrase in strong_phrases if phrase in text), None)
+        # A category phrase alone is not enough: require at least one concrete
+        # technical/research context signal to avoid accepting generic directories.
         if security_query:
-            accepted = bool(phrase_hit) or bool(domain_hits and context_hits)
+            accepted = bool(phrase_hit and context_hits) or bool(domain_hits and context_hits)
             reason = (
-                "security_context_match:" + str(phrase_hit or ",".join(domain_hits + context_hits))
+                "security_context_match:" + ",".join(sorted(set(domain_hits + context_hits)))
                 if accepted else
                 "missing_infosec_context:" + ",".join(domain_hits + context_hits)
             )
