@@ -174,3 +174,15 @@ def test_health_reports_hybrid_architecture_without_server_stored_model_key():
     assert payload["client_side_model_provider"] == "Groq (user-supplied session key)"
     assert payload["client_llm_api_key_required"] is True
     assert "GROQ_API_KEY" not in payload
+
+
+def test_llm_proxy_has_its_own_rate_limit(monkeypatch):
+    client = TestClient(main.app)
+    key = {"X-Groq-API-Key": "invalid-but-rate-limited"}
+    body = {"messages": [{"role": "user", "content": "test"}]}
+    for _ in range(10):
+        response = client.post("/llm/chat", headers=key, json=body)
+        assert response.status_code == 401
+    limited = client.post("/llm/chat", headers=key, json=body)
+    assert limited.status_code == 429
+    assert limited.json()["error"] == "rate_limit"
