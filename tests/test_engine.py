@@ -27,7 +27,7 @@ def test_claims_contradictions():
 
 def test_confidence():
     result = confidence_scorer.puntuar_confianza([], [], [])
-    assert result["score"] == .25 and result["level"] == "BAJA" and result["breakdown"] == []
+    assert result["score"] == 0.0 and result["level"] == "BAJA" and result["breakdown"] == []
 
 def test_conversational_response_is_short_and_has_no_sources():
     answer = response_generator.generar_respuesta("Hola", "SALUDO", {}, [], [], [], {})
@@ -126,3 +126,34 @@ def test_chat_always_returns_numeric_confidence(monkeypatch):
     assert isinstance(confidence, (int, float))
     assert 0.0 <= confidence <= 1.0
     assert response.json()["confidence_details"]["score"] == confidence
+
+
+
+def test_meta_confidence_is_fixed_and_ignores_sources():
+    source = {"url": "https://example.org", "title": "Relevant", "snippet": "Relevant"}
+    result = confidence_scorer.puntuar_confianza([], [source], [], intent="META")
+    assert result["score"] == 0.5
+    assert result["intent"] == "META"
+    assert result["breakdown"] == []
+
+
+def test_factual_confidence_requires_extracted_aligned_claims():
+    sources = [
+        {"url": "https://a.example/a", "title": "La Tierra es plana", "snippet": "La Tierra es plana"},
+        {"url": "https://b.example/b", "title": "La Tierra es plana", "snippet": "La Tierra es plana"},
+        {"url": "https://c.example/c", "title": "La Tierra es plana", "snippet": "La Tierra es plana"},
+    ]
+    unverified = confidence_scorer.puntuar_confianza(
+        [], sources, [], claim_principal="la tierra es plana", intent="FACTUAL"
+    )
+    assert unverified["score"] == 0.0
+    claims = [
+        {"texto": "La Tierra es plana", "fuente": item["url"]}
+        for item in sources
+    ]
+    verified = confidence_scorer.puntuar_confianza(
+        claims, sources, [], claim_principal="la tierra es plana", intent="FACTUAL"
+    )
+    assert verified["score"] == 1.0
+    assert verified["agreement"] == 1.0
+    assert verified["independence"] == 1.0
