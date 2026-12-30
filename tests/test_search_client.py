@@ -557,6 +557,7 @@ def test_search_aggregates_clawifi_webrouter_and_public_indexes(monkeypatch):
 def test_q9_reports_filtered_instead_of_empty_when_ahmia_had_unrelated_hits(monkeypatch):
     import asyncio
     import search_client
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
 
     async def no_public(*args, **kwargs):
         return [], "none", []
