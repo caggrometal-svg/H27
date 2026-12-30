@@ -301,7 +301,6 @@ async def _duckduckgo(query, client):
 
 
 async def _bing_rss(query, client):
-    started = time.monotonic()
     response = await client.get(
         "https://www.bing.com/search",
         params={"format": "rss", "q": query},
@@ -316,9 +315,7 @@ async def _bing_rss(query, client):
             "url": node.findtext("link", default=""),
             "snippet": node.findtext("description", default=""),
         })
-    results = _norm(rows)
-    _provider_log("Bing RSS", started, results, "ok")
-    return results
+    return _norm(rows)
 
 
 async def _public_fallback(query):
@@ -327,7 +324,7 @@ async def _public_fallback(query):
                                  headers={"User-Agent": USER_AGENT}) as client:
         tasks = [
             asyncio.wait_for(_duckduckgo(query, client), timeout=12),
-            asyncio.wait_for(_bing_rss(query, client), timeout=12),
+            asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=12),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
     combined, providers = [], []
