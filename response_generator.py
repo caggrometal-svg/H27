@@ -133,9 +133,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                 return ("La interfaz conserva el historial en el almacenamiento local del dispositivo. "
                         "Eso no equivale a una memoria autónoma del motor ni garantiza sincronización "
                         "entre dispositivos.")
-            return ("Puedo conversar sobre el contexto inmediato, buscar información en la web, "
-                    "comparar fuentes y señalar contradicciones. La calidad depende de la "
-                    "relevancia y disponibilidad de esas fuentes.")
+            return ("Puedo analizar consultas, conversar sobre el contexto inmediato, buscar información "
+                    "en la web, comparar fuentes y señalar contradicciones. La calidad depende "
+                    "de la relevancia y disponibilidad de esas fuentes.")
         if categoria == "LIMITES":
             normalizada = unicodedata.normalize("NFD", pregunta.lower())
             normalizada = "".join(c for c in normalizada if unicodedata.category(c) != "Mn")
