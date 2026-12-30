@@ -31,6 +31,7 @@ def _texto_relevante(texto, pregunta):
         "adn": {"adn", "dna"},
         "dna": {"dna", "adn"},
         "tierra": {"tierra", "earth", "planet"},
+        "plana": {"plana", "flat"},
         "earth": {"earth", "tierra", "planet"},
         "tokio": {"tokio", "tokyo"},
         "tokyo": {"tokyo", "tokio"},
@@ -148,9 +149,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             )
         ]
         if not fuentes_relevantes:
-            if len(_tokens_contenido(pregunta)) >= 2:
-            return RESPUESTA_NO_VERIFICABLE
-        return "No encontré información relevante para tu consulta."
+            return "No encontré información relevante para tu consulta."
         from perspective_builder import construir_perspectiva
         lineas = ["CONTRASTE DE FUENTES"]
         for f in fuentes_relevantes[:6]:
@@ -180,6 +179,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     claims_originales = claims
     claims = [c for c in claims_originales if _texto_relevante(c.get("texto", ""), pregunta)]
     if not claims:
+        if len(_tokens_contenido(pregunta)) >= 2:
+            return RESPUESTA_NO_VERIFICABLE
         if any(not _respaldo_claim(c, fuentes, confianza, claims_originales)
                for c in claims_originales):
             return RESPUESTA_NO_VERIFICABLE
