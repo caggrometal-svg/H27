@@ -30,6 +30,11 @@ class FakeClient:
 
 
 def test_groq_retries_transient_503_then_succeeds(monkeypatch):
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
     fake = FakeClient([
         FakeResponse(503),
         FakeResponse(200, {"choices": [{"message": {"content": "Respuesta correcta"}}]}),
@@ -52,6 +57,11 @@ def test_groq_retries_transient_503_then_succeeds(monkeypatch):
 
 
 def test_groq_does_not_retry_invalid_credentials(monkeypatch):
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
     fake = FakeClient([FakeResponse(401)])
     monkeypatch.setattr(main.httpx, "AsyncClient", lambda **kwargs: fake)
     from fastapi.testclient import TestClient
