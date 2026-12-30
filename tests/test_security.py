@@ -186,3 +186,30 @@ def test_llm_proxy_has_its_own_rate_limit(monkeypatch):
     limited = client.post("/llm/chat", headers=key, json=body)
     assert limited.status_code == 429
     assert limited.json()["error"] == "rate_limit"
+
+
+def test_chat_returns_research_evidence_packet_for_model(monkeypatch):
+    async def fake_search(query):
+        return {
+            "status": "ok",
+            "provider": "test-provider",
+            "tor_status": "disabled",
+            "results": [{
+                "url": "https://www.nih.gov/example-dna",
+                "title": "DNA and hereditary information",
+                "snippet": "DNA is the hereditary material in humans and almost all other organisms.",
+            }],
+        }
+
+    monkeypatch.setattr(main, "buscar", fake_search)
+    client = TestClient(main.app)
+    response = client.post("/chat", json={"message": "¿Qué es el ADN?"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["intent"] == "CONSULTA"
+    assert payload["llm_context"]["research_status"] == "ok"
+    assert payload["llm_context"]["research_provider"] == "test-provider"
+    assert payload["llm_context"]["sources"][0]["url"] == "https://www.nih.gov/example-dna"
+    assert payload["source_links"][0]["title"] == "DNA and hereditary information"
+    assert len(payload["llm_context"]["sources"]) <= 8
+    assert len(payload["llm_context"]["claims"]) <= 12
