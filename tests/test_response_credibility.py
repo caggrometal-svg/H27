@@ -56,3 +56,55 @@ def test_official_ahmia_source_gets_bounded_source_grounded_summary():
     assert "Ahmia" in answer
     assert "buscador de servicios ocultos de Tor" in answer
     assert "no verifica la seguridad" in answer
+
+
+def test_unrelated_result_is_not_returned_even_when_its_domain_is_official():
+    claim = {
+        "texto": "Hola VPN permite desbloquear sitios web.",
+        "fuente": "https://hola.org/",
+    }
+    answer = response_generator.generar_respuesta(
+        "Qe es el adn?",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0,
+          "title": "Hola VPN - Your Website Unblocker", "snippet": claim["texto"]}],
+        [claim],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer == "No encontré información relevante para tu consulta."
+
+
+def test_adn_claim_is_relevant_to_adn_question():
+    claim = {
+        "texto": "El ADN almacena la información genética de los seres vivos.",
+        "fuente": "https://example.gov/adn",
+    }
+    answer = response_generator.generar_respuesta(
+        "Qe es el adn?",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}],
+        [claim],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer == claim["texto"]
+
+
+def test_source_request_uses_previous_topic_from_history():
+    answer = response_generator.generar_respuesta(
+        "Dame las fuentes",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": "https://example.org/fotosintesis", "title": "Fotosíntesis",
+          "snippet": "La fotosíntesis transforma energía lumínica en energía química.",
+          "tipo": "OFICIAL", "peso": 1.0}],
+        [],
+        [],
+        {"level": "BAJA"},
+        history=[{"role": "user", "content": "¿Qué es la fotosíntesis?"}],
+    )
+    assert "CONTRASTE DE FUENTES" in answer
+    assert "Fotosíntesis" in answer
