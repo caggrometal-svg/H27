@@ -13,8 +13,8 @@ _META_PATTERNS = {
     "IDENTIDAD": (
         r"^(?:quien eres(?: tu)?|que eres(?: tu)?|que es h27|quien es h27|"
         r"presentate|identificate|como te llamas|cual es tu nombre|"
-        r"como te puedo llamar|tu nombre|eres h27|who are you|what are you|"
-        r"what is your name|introduce yourself|identify yourself)$",
+        r"como te puedo llamar|tu nombre|nombre tienes|que nombre tienes|eres h27|who are you|what are you|"
+        r"what is your name|whats your name|introduce yourself|identify yourself)$",
     ),
     "CAPACIDADES": (
         r"^(?:que haces|para que sirves|como funcionas|que puedes hacer|"
