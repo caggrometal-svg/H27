@@ -304,7 +304,7 @@ def test_probe_socks_requires_valid_socks5_handshake(monkeypatch):
     class FakeReader:
         async def readexactly(self, count):
             assert count == 2
-            return b"\\x05\\x00"
+            return b"\x05\x00"
 
     async def fake_open_connection(host, port):
         assert host == "127.0.0.1" and port == 19050
@@ -313,5 +313,5 @@ def test_probe_socks_requires_valid_socks5_handshake(monkeypatch):
     monkeypatch.setattr(tor_search.asyncio, "open_connection", fake_open_connection)
     result = asyncio.run(tor_search._probe_socks("socks5h://127.0.0.1:19050"))
     assert result == "active"
-    assert writer.sent == b"\\x05\\x01\\x00"
+    assert writer.sent == b"\x05\x01\x00"
     assert writer.closed
