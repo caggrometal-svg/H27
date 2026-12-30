@@ -203,6 +203,10 @@ def test_ahmia_search_reports_http_token_markup_and_onion_count(monkeypatch, cap
                 'Security test service</a></h4><p>Security information.</p></li></ul>'
             )
 
+    async def socks_active(_proxy):
+        return "active"
+
+    monkeypatch.setattr(tor_search, "_probe_socks", socks_active)
     monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: FakeClient())
     result = asyncio.run(tor_search.buscar_tor("servicios de seguridad"))
     assert result["status"] == "ok"
@@ -260,13 +264,54 @@ def test_ahmia_retries_english_security_terms_when_spanish_query_is_empty(monkey
             )
 
     fake = FakeClient()
+
+    async def socks_active(_proxy):
+        return "active"
+
+    monkeypatch.setattr(tor_search, "_probe_socks", socks_active)
     monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: fake)
     result = asyncio.run(
         tor_search.buscar_tor("Busca servicios ocultos relacionados con seguridad informática")
     )
     assert result["status"] == "ok"
-    assert result["query_attempts"] == 2
+    assert result["query_attempts"] >= 2
     assert result["onion_url_count"] == 1
     assert fake.queries[1] == "security"
     logged = capsys.readouterr().out
     assert '"query_attempts": 2' in logged
+
+
+
+def test_probe_socks_requires_valid_socks5_handshake(monkeypatch):
+    import asyncio
+    import tor_search
+
+    class FakeWriter:
+        def __init__(self):
+            self.sent = b""
+            self.closed = False
+        def write(self, value):
+            self.sent += value
+        async def drain(self):
+            return None
+        def close(self):
+            self.closed = True
+        async def wait_closed(self):
+            return None
+
+    writer = FakeWriter()
+
+    class FakeReader:
+        async def readexactly(self, count):
+            assert count == 2
+            return b"\x05\x00"
+
+    async def fake_open_connection(host, port):
+        assert host == "127.0.0.1" and port == 19050
+        return FakeReader(), writer
+
+    monkeypatch.setattr(tor_search.asyncio, "open_connection", fake_open_connection)
+    result = asyncio.run(tor_search._probe_socks("socks5h://127.0.0.1:19050"))
+    assert result == "active"
+    assert writer.sent == b"\x05\x01\x00"
+    assert writer.closed

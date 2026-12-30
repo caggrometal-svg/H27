@@ -148,7 +148,7 @@ def _es_consulta_vacuna_mrna_adn(pregunta):
     return bool({"mrna", "arnm", "rnam"} & tokens) and bool({"adn", "dna"} & tokens)
 
 
-def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
+def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     """Conclusión directa solo si CDC aporta evidencia explícita sobre ADN y núcleo."""
     if not _es_consulta_vacuna_mrna_adn(pregunta):
         return None
@@ -181,6 +181,21 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
 
     if not cdc or not europa:
         return None
+
+    # Cada dominio oficial debe aportar una afirmación extraída relacionada.
+    claims_by_url = {}
+    for claim in claims or []:
+        claims_by_url.setdefault(str(claim.get("fuente") or ""), []).append(
+            _tokens_contenido(claim.get("texto") or "")
+        )
+    for source in (cdc, europa):
+        source_url = str(source.get("url") or "")
+        if not any(
+            ({"adn", "dna"} & tokens)
+            and ({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & tokens)
+            for tokens in claims_by_url.get(source_url, [])
+        ):
+            return None
     return (
         "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
         "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
@@ -189,22 +204,30 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
     )
 
 
-def _sintesis_tierra_forma(pregunta, fuentes, claims=None):
+def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
     """No fuerza una conclusión geofísica sin evidencia oficial o primaria pertinente."""
     consulta = _tokens_contenido(pregunta)
     if not {"tierra", "plana"} <= consulta:
         return None
+    aligned_urls = {
+        item.get("fuente") for item in (confianza or {}).get("breakdown", [])
+        if item.get("aplica") and item.get("fuente")
+    }
     oficiales = []
     oblate = []
     for fuente in fuentes or []:
         if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
             continue
         url = str(fuente.get("url") or "")
+        if confianza and confianza.get("breakdown") and url not in aligned_urls:
+            continue
         claim_text = " ".join(
             str(claim.get("texto") or "")
             for claim in (claims or [])
             if str(claim.get("fuente") or "") == url
         )
+        if not claim_text.strip():
+            continue
         evidencia = " ".join((
             str(fuente.get("title") or ""),
             str(fuente.get("snippet") or ""),
@@ -268,8 +291,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if resultados.get("status") != "ok":
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
-    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes)
-    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims)
+    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
+    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims, confianza)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
     if sintesis_tierra is not None and not solicita_fuentes(pregunta):
@@ -327,6 +350,12 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     # A trusted domain cannot make an unrelated claim answer the user's question.
     claims_originales = claims
     claims = [c for c in claims_originales if _texto_relevante(c.get("texto", ""), pregunta)]
+    if confianza.get("breakdown"):
+        aligned_sources = {
+            item.get("fuente") for item in confianza["breakdown"]
+            if item.get("aplica") and item.get("fuente")
+        }
+        claims = [c for c in claims if c.get("fuente") in aligned_sources]
     if not claims:
         if len(_tokens_contenido(pregunta)) >= 2:
             return RESPUESTA_NO_VERIFICABLE

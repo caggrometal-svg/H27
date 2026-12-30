@@ -222,10 +222,24 @@ async def _clawifi(query):
     """Cliente MCP Streamable HTTP: negociación, sesión y versión de protocolo."""
     started = time.monotonic()
     auth_key = os.getenv("CLAWIFI_API_KEY", "").strip()
-    auth_headers = {"Authorization": f"Bearer {auth_key}"} if auth_key else {}
-    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                 headers={"User-Agent": USER_AGENT}) as client:
-        base_headers = {"Accept": "application/json, text/event-stream", **auth_headers}
+    if not auth_key:
+        _provider_log("Clawifi", started, [], "configuration_error",
+                      "MissingConfiguration", extra={
+                          "error": "CLAWIFI_API_KEY no definida",
+                          "authorization_header_sent": False,
+                      })
+        raise RuntimeError("CLAWIFI_API_KEY no definida")
+    # Una única fuente de cabeceras para initialize, notification y tools/call.
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/event-stream",
+        "Authorization": f"Bearer {auth_key}",
+    }
+    auth_header_sent = "Authorization" in headers
+    _provider_log("Clawifi", started, [], "request_start",
+                  extra={"authorization_header_sent": auth_header_sent})
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+        base_headers = dict(headers)
         init = await client.post(URL, headers=base_headers, json={
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {
@@ -234,7 +248,7 @@ async def _clawifi(query):
                 "clientInfo": {"name": "H27", "version": "2.2"},
             },
         })
-        _clawifi_raise_for_status(init, "initialize", started, bool(auth_key))
+        _clawifi_raise_for_status(init, "initialize", started, auth_header_sent)
         initialized = _parse_mcp_response(init)
         if initialized.get("error"):
             raise RuntimeError("falló la inicialización MCP")
@@ -478,6 +492,45 @@ async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
         return rows, "+".join(providers) or "none", errors
     return [], "none", errors
 
+def _filter_tor_relevant(items, query):
+    """Filtro onion permisivo por coincidencia parcial en título/descripción."""
+    normalized = unicodedata.normalize("NFKD", str(query or "").lower())
+    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+    terms = [t for t in re.findall(r"[a-z0-9]{3,}", normalized)
+             if t not in SEARCH_STOPWORDS]
+    aliases = {
+        "seguridad": {"seguridad", "security", "cybersecurity", "infosec"},
+        "informatica": {"informatica", "information", "cyber", "security"},
+        "ciberseguridad": {"ciberseguridad", "cybersecurity", "infosec"},
+    }
+    expanded = set()
+    for term in terms:
+        expanded.update(aliases.get(term, {term}))
+    kept = []
+    for item in items or []:
+        title = str(item.get("title") or "")
+        description = str(item.get("snippet") or item.get("description") or "")
+        text = unicodedata.normalize("NFKD", (title + " " + description).lower())
+        text = "".join(c for c in text if not unicodedata.combining(c))
+        hits = sorted(term for term in expanded if term in text)
+        if hits:
+            kept.append(item)
+            reason = "partial_title_or_description_match:" + ",".join(hits)
+        else:
+            reason = "no_topic_match_in_title_or_description"
+        print(json.dumps({
+            "event": "ahmia_relevance_filter",
+            "url_host": (urlparse(str(item.get("url") or "")).hostname or "")[:120],
+            "accepted": bool(hits), "reason": reason,
+        }, ensure_ascii=False), flush=True)
+    print(json.dumps({
+        "event": "ahmia_relevance_summary", "query_exact": query,
+        "received": len(items or []), "discarded": len(items or []) - len(kept),
+        "accepted": len(kept),
+    }, ensure_ascii=False), flush=True)
+    return kept
+
+
 async def buscar(query):
     query = " ".join(str(query or "").split())[:500]
     if not query:
@@ -564,13 +617,13 @@ async def buscar(query):
     raw_tor_rows = tor_result.get("results", [])
     # Ahmia is an index, not a relevance oracle. Keep onion links only when
     # their indexed title/snippet matches the actual query variant used.
-    tor_query = tor_result.get("query_used") or query
-    relevant_tor_rows = _filter_relevant(raw_tor_rows, tor_query)
+    tor_query = query
+    relevant_tor_rows = _filter_tor_relevant(raw_tor_rows, tor_query)
     tor_rows = [
         row for row in relevant_tor_rows
         if (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
     ]
-    if tor_result.get("status") == "ok" and not tor_rows:
+    if tor_result.get("status") in {"ok", "empty"} and not tor_rows:
         tor_result = {**tor_result, "status": "empty", "error": "no_relevant_onion_results"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()

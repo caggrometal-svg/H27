@@ -442,3 +442,80 @@ def test_clawifi_401_falls_back_without_retrying_auth_failure(monkeypatch):
     assert calls["clawifi"] == 1
     assert calls["fallback"] == 1
     assert errors == ["Clawifi: HTTPStatusError"]
+
+
+
+def test_clawifi_missing_key_fails_before_network(monkeypatch):
+    import search_client
+    monkeypatch.delenv("CLAWIFI_API_KEY", raising=False)
+
+    class NeverClient:
+        def __init__(self, **kwargs):
+            raise AssertionError("network client must not be created without a key")
+
+    monkeypatch.setattr(search_client.httpx, "AsyncClient", NeverClient)
+    with pytest.raises(RuntimeError, match="CLAWIFI_API_KEY no definida"):
+        asyncio.run(search_client._clawifi("test query"))
+
+
+def test_real_clawifi_401_sends_auth_header_and_falls_back(monkeypatch, capsys):
+    import httpx
+    import search_client
+
+    monkeypatch.setenv("CLAWIFI_API_KEY", "test-key-not-a-real-secret")
+    sent_headers = []
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def post(self, url, headers=None, json=None):
+            sent_headers.append(dict(headers or {}))
+            request = httpx.Request("POST", url)
+            if len(sent_headers) == 1:
+                return httpx.Response(200, json={"result": {}},
+                                      headers={"mcp-session-id": "test-session"},
+                                      request=request)
+            if len(sent_headers) == 2:
+                return httpx.Response(202, request=request)
+            return httpx.Response(401, request=request)
+
+    monkeypatch.setattr(search_client.httpx, "AsyncClient", FakeClient)
+
+    async def webrouter(_query):
+        return [{"title": "Fallback result", "url": "https://fallback.example/result",
+                 "snippet": "Relevant result"}]
+
+    async def public(_query):
+        return [], "none"
+
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+    rows, provider, errors = asyncio.run(search_client._buscar_una("relevant query"))
+
+    assert rows and provider == "WebRouter"
+    assert errors == ["Clawifi: HTTPStatusError"]
+    assert len(sent_headers) == 3
+    assert all(h.get("Authorization") == "Bearer test-key-not-a-real-secret" for h in sent_headers)
+    assert sent_headers[2].get("MCP-Protocol-Version") == "2024-11-05"
+    logged = capsys.readouterr().out
+    assert '"authorization_header_sent": true' in logged
+    assert "test-key-not-a-real-secret" not in logged
+
+
+def test_tor_filter_accepts_partial_security_match_and_logs_discards(capsys):
+    import search_client
+    rows = [
+        {"title": "Security research portal", "url": "http://security123.onion/",
+         "snippet": "Defensive tools"},
+        {"title": "Cooking recipes", "url": "http://food123.onion/",
+         "snippet": "Recipes and ingredients"},
+    ]
+    accepted = search_client._filter_tor_relevant(rows, "servicios ocultos relacionados con seguridad informática")
+    assert [row["url"] for row in accepted] == ["http://security123.onion/"]
+    log = capsys.readouterr().out
+    assert '"discarded": 1' in log
+    assert "no_topic_match_in_title_or_description" in log

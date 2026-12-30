@@ -1,97 +1,111 @@
 import confidence_scorer
 
 
-def test_official_source_no_alignment_does_not_add():
-    principal = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango"
-    sources = [{"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
-                "snippet": "alpha"}]
-    result = confidence_scorer.puntuar_confianza([], sources, [], claim_principal=principal)
-    assert result["breakdown"][0]["jaccard"] == 0.05
-    assert result["breakdown"][0]["aplica"] is False
-    assert result["breakdown"][0]["aporte"] == 0.0
+def test_unverified_source_does_not_inflate_confidence():
+    source = {"url": "https://example.gov/data", "tipo": "OFICIAL",
+              "title": "Claim matching evidence", "snippet": "claim matching evidence"}
+    result = confidence_scorer.puntuar_confianza(
+        [], [source], [], claim_principal="claim matching evidence"
+    )
+    assert result["score"] == 0.0
+    assert result["fuentes_alineadas"] == 0
+    assert result["breakdown"][0]["razon"] == "sin_claim_verificable"
 
 
-def test_official_source_with_alignment_adds():
-    sources = [{"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
-                "snippet": "alpha bravo charlie delta"}]
-    result = confidence_scorer.puntuar_confianza([], sources, [],
-                                                  claim_principal="alpha bravo charlie delta echo")
-    assert result["breakdown"][0]["jaccard"] > 0.15
-    assert result["breakdown"][0]["aplica"] is True
-    assert result["breakdown"][0]["aporte"] == 0.15
-
-
-def test_contradiction_with_strong_source_penalizes():
+def test_verified_claim_uses_agreement_and_independence_formula():
     sources = [
-        {"url": "https://a.gov/a", "tipo": "OFICIAL", "peso": 1.0,
-         "snippet": "vaccine evidence supports efficacy"},
-        {"url": "https://b.gov/b", "tipo": "OFICIAL", "peso": 0.9,
-         "snippet": "vaccine evidence rejects efficacy"},
+        {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
+         "title": "claim matching evidence", "snippet": "claim matching evidence"}
+        for i in range(3)
+    ]
+    claims = [
+        {"fuente": item["url"], "texto": "claim matching evidence"}
+        for item in sources
+    ]
+    result = confidence_scorer.puntuar_confianza(
+        claims, sources, [], claim_principal="claim matching evidence"
+    )
+    assert result["agreement"] == 1.0
+    assert result["independence"] == 1.0
+    assert result["score"] == 1.0
+    assert result["fuentes_alineadas"] == 3
+
+
+def test_contradiction_reduces_factual_score():
+    sources = [
+        {"url": "https://a.gov/a", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy"},
+        {"url": "https://b.gov/b", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy"},
+    ]
+    claims = [
+        {"fuente": source["url"], "texto": "vaccine evidence supports efficacy"}
+        for source in sources
     ]
     contradiction = [{"fuente_a": "https://a.gov/a", "fuente_b": "https://b.gov/b"}]
-    result = confidence_scorer.puntuar_confianza([], sources, contradiction,
-                                                  claim_principal="vaccine evidence efficacy")
+    result = confidence_scorer.puntuar_confianza(
+        claims, sources, contradiction, claim_principal="vaccine evidence supports efficacy"
+    )
     assert result["contradicciones_aplicadas"] == 1
-    assert result["score"] == 0.65
+    assert result["score"] == 0.9
 
 
-def test_empty_search_penalizes():
+def test_empty_search_has_zero_factual_agreement():
     result = confidence_scorer.puntuar_confianza([], [], [])
-    assert result["score"] == 0.25
+    assert result["score"] == 0.0
     assert result["level"] == "BAJA"
     assert result["breakdown"] == []
 
 
-def test_breakdown_reflects_every_source():
-    sources = [{"url": f"https://source{i}.gov/item", "tipo": "OFICIAL", "peso": 1.0,
-                "snippet": "claim matching evidence"} for i in range(5)]
-    result = confidence_scorer.puntuar_confianza([], sources, [],
-                                                  claim_principal="claim matching evidence")
+def test_breakdown_reflects_every_source_and_schema():
+    sources = [
+        {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
+         "snippet": "claim matching evidence"}
+        for i in range(5)
+    ]
+    claims = [
+        {"fuente": item["url"], "texto": "claim matching evidence"}
+        for item in sources
+    ]
+    result = confidence_scorer.puntuar_confianza(
+        claims, sources, [], claim_principal="claim matching evidence"
+    )
     assert len(result["breakdown"]) == 5
-
-
-def test_breakdown_schema_strict():
-    source = {"url": "https://source.gov/item", "tipo": "OFICIAL", "peso": 1.0,
-              "snippet": "claim matching evidence"}
-    result = confidence_scorer.puntuar_confianza([], [source], [],
-                                                  claim_principal="claim matching evidence")
     assert set(result["breakdown"][0]) == {
-        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "razon"
+        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "alineada", "razon"
     }
 
 
-def test_exact_015_alignment_does_not_add():
-    principal = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango"
-    source = {"url": "https://example.gov/data", "tipo": "OFICIAL", "peso": 1.0,
-              "snippet": "alpha bravo charlie"}
-    result = confidence_scorer.puntuar_confianza([], [source], [], claim_principal=principal)
-    assert result["breakdown"][0]["jaccard"] == 0.15
-    assert result["breakdown"][0]["aporte"] == 0.0
-    assert result["breakdown"][0]["aplica"] is False
-
-
-
-def test_named_entity_in_query_aligns_official_source():
-    source = {"url": "https://ahmia.fi/", "tipo": "OFICIAL", "peso": 1.0,
-              "title": "Ahmia — Search Tor Hidden Services", "snippet": ""}
+def test_meta_confidence_is_fixed_without_source_scoring():
+    source = {"url": "https://example.gov/", "tipo": "OFICIAL",
+              "snippet": "unrelated"}
     result = confidence_scorer.puntuar_confianza(
-        [], [source], [], claim_principal="Busca fuentes verificables sobre Ahmia, el buscador de servicios onion"
+        [], [source], [], intent="META"
     )
-    assert result["fuentes_alineadas"] == 1
-    assert result["breakdown"][0]["aplica"] is False
-    assert "entidad_ancla" in result["breakdown"][0]["razon"]
     assert result["score"] == 0.5
+    assert result["intent"] == "META"
+    assert result["breakdown"] == []
 
 
-def test_earth_shape_terms_align_with_noaa_geodesy_source():
+def test_named_entity_without_extracted_claim_is_not_verification():
+    source = {"url": "https://ahmia.fi/", "tipo": "OFICIAL",
+              "title": "Ahmia Search Tor Hidden Services", "snippet": ""}
+    result = confidence_scorer.puntuar_confianza(
+        [], [source], [],
+        claim_principal="Busca fuentes verificables sobre Ahmia el buscador de servicios onion"
+    )
+    assert result["fuentes_alineadas"] == 0
+    assert result["score"] == 0.0
+
+
+def test_earth_shape_claim_aligns_with_noaa_geodesy_source():
     source = {
         "url": "https://geodesy.noaa.gov/research/geopotential-datums/geopotential-surface.shtml",
         "tipo": "OFICIAL",
-        "peso": 1.0,
         "snippet": "The Earth's shape can be described as an ellipsoid or an oblate spheroid.",
     }
+    claim = {"fuente": source["url"],
+             "texto": "Earth shape oblate spheroid ellipsoid"}
     result = confidence_scorer.puntuar_confianza(
-        [], [source], [], claim_principal="Earth shape oblate spheroid"
+        [claim], [source], [], claim_principal="Earth shape oblate spheroid"
     )
     assert result["breakdown"][0]["jaccard"] > 0.15
-    assert result["breakdown"][0]["aplica"] is True
+    assert result["breakdown"][0]["alineada"] is True
