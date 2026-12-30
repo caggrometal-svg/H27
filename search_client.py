@@ -645,13 +645,17 @@ async def buscar(query):
     # Ahmia is an index, not a relevance oracle. Keep onion links only when
     # their indexed title/snippet matches the actual query variant used.
     tor_query = query
-    relevant_tor_rows = _filter_tor_relevant(raw_tor_rows, tor_query)
-    tor_rows = [
-        row for row in relevant_tor_rows
+    indexed_onion_rows = [
+        row for row in raw_tor_rows
         if (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
     ]
-    if tor_result.get("status") in {"ok", "empty"} and not tor_rows:
-        tor_result = {**tor_result, "status": "empty", "error": "no_relevant_onion_results"}
+    tor_rows = _filter_tor_relevant(indexed_onion_rows, tor_query)
+    tor_indexed_url_count = len(indexed_onion_rows)
+    tor_rejected_url_count = max(0, tor_indexed_url_count - len(tor_rows))
+    if tor_result.get("status") == "ok" and indexed_onion_rows and not tor_rows:
+        tor_result = {**tor_result, "status": "filtered", "error": "all_onion_results_filtered"}
+    elif tor_result.get("status") in {"ok", "empty"} and not tor_rows:
+        tor_result = {**tor_result, "status": "empty", "error": "no_onion_results"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()
         if key not in seen:
@@ -672,6 +676,8 @@ async def buscar(query):
             "tor_http_status": tor_result.get("http_status"),
             "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
             "onion_url_count": len(tor_rows),
+            "tor_indexed_url_count": tor_indexed_url_count,
+            "tor_rejected_url_count": tor_rejected_url_count,
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
@@ -682,5 +688,7 @@ async def buscar(query):
         "tor_http_status": tor_result.get("http_status"),
         "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
         "onion_url_count": 0,
+        "tor_indexed_url_count": tor_indexed_url_count,
+        "tor_rejected_url_count": tor_rejected_url_count,
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }
