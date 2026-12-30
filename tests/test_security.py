@@ -77,3 +77,74 @@ def test_get_and_post_rate_limits_are_independent():
     limited_post = client.post("/chat", headers=headers, json={"message": "hola"})
     assert limited_post.status_code == 429
     assert limited_post.headers.get("Retry-After")
+
+
+def test_groq_proxy_uses_transient_key_and_pins_model(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+
+        @staticmethod
+        def json():
+            return {
+                "choices": [{"message": {"content": "Respuesta de prueba de H27."}}],
+                "usage": {"total_tokens": 42},
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, **kwargs):
+            captured["timeout"] = kwargs["timeout"]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers, json):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["body"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    client = TestClient(main.app)
+    response = client.post(
+        "/llm/chat",
+        headers={"X-Groq-API-Key": "gsk_" + "a" * 40},
+        json={"messages": [
+            {"role": "system", "content": "Eres H27."},
+            {"role": "user", "content": "Hola."},
+        ]},
+    )
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Respuesta de prueba de H27."
+    assert response.json()["model"] == "openai/gpt-oss-120b"
+    assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert captured["headers"]["Authorization"].startswith("Bearer gsk_")
+    assert captured["body"]["reasoning_effort"] == "high"
+    assert captured["body"]["include_reasoning"] is False
+    assert "gsk_" not in response.text
+
+
+def test_groq_proxy_rejects_invalid_key_before_upstream():
+    client = TestClient(main.app)
+    response = client.post(
+        "/llm/chat",
+        headers={"X-Groq-API-Key": "not-a-real-key"},
+        json={"messages": [{"role": "user", "content": "Hola"}]},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["error"] == "invalid_api_key_format"
+
+
+def test_groq_proxy_rejects_oversized_or_invalid_messages():
+    client = TestClient(main.app)
+    response = client.post(
+        "/llm/chat",
+        headers={"X-Groq-API-Key": "gsk_" + "a" * 40},
+        json={"messages": [{"role": "tool", "content": "No permitido"}]},
+    )
+    assert response.status_code == 422
