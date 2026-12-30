@@ -25,11 +25,11 @@ def _fuente_no_confiable(fuente):
 
 
 def _respaldo_claim(claim, fuentes, confianza, claims):
-    """Política conservadora: clasificación fuerte, dos dominios que repitan el claim o confianza MEDIA+.
+    """Exige fuente primaria/oficial/corporativa o dos dominios distintos con el mismo claim.
 
-    La clasificación de dominio es orientativa, no certifica verdad. Los dominios
-    sospechosos se excluyen siempre. La corroboración exige coincidencia textual
-    normalizada para no confundir claims distintos.
+    La puntuación global de alineación no sustituye evidencia para una afirmación
+    individual. La clasificación de dominio es orientativa, no certifica verdad.
+    Los dominios sospechosos se excluyen siempre.
     """
     url = str(claim.get("fuente", ""))
     fuente = next((f for f in fuentes if str(f.get("url", "")) == url), {})
