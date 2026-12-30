@@ -2,7 +2,7 @@ name: H27 Tests and Production Verification
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "work/**"]
     paths:
       - "*.py"
       - "tests/**"
