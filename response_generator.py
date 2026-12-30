@@ -75,7 +75,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         if "nombre" in p or "llamas" in p or "who are you" in p or "what is your name" in p or "what's your name" in p:
             return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
         if "online" in p or "conect" in p:
-            return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo. ¿Qué necesitas?"
+            return "Sí. Recibí tu mensaje y el servidor está respondiendo ahora. ¿Qué necesitas revisar?"
+        if any(x in p for x in ("que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "continuamos", "como seguimos")):
+            return "Dime qué tema quieres revisar. Puedo continuar desde el contexto de esta conversación."
         if "entiend" in p:
             return "Puedo seguir el contexto escrito y mantener el hilo de la conversación. ¿Qué quieres aclarar?"
         if "funcion" in p or "haces" in p or "sirves" in p:
