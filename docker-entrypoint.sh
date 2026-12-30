@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 
-if [ "${H27_TOR_ENABLED:-false}" = "true" ] || [ "${H27_TOR_ENABLED:-false}" = "1" ]; then
+case "${H27_TOR_ENABLED:-false}" in
+  1|true|TRUE|yes|YES|on|ON) TOR_ENABLED=1 ;;
+  *) TOR_ENABLED=0 ;;
+esac
+
+if [ "$TOR_ENABLED" = "1" ]; then
   if command -v tor >/dev/null 2>&1; then
     mkdir -p /tmp/h27-tor
     chown debian-tor:debian-tor /tmp/h27-tor 2>/dev/null || true
