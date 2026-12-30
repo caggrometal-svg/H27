@@ -7,7 +7,7 @@ SERVICIOS_OFICIALES={"ahmia.fi","torproject.org"}
 CORPORATIVAS={"microsoft.com","apple.com","google.com","amazon.com","tesla.com","pfizer.com","moderna.com","boeing.com","lockheedmartin.com","meta.com","x.com","ibm.com","intel.com","nvidia.com","coca-colacompany.com","pepsico.com","exxonmobil.com","shell.com","bp.com","visa.com","mastercard.com","paypal.com"}
 def clasificar_url(url):
  host=(urlparse(url).hostname or "").lower().removeprefix("www.")
- oficial=host.endswith((".gov",".gov.uk",".gov.au",".gov.ca",".edu",".edu.au",".int")) or host in {"who.int","un.org","europa.eu","gob.cl","bcn.cl","aegh.org"}
+ oficial=host.endswith((".gov",".gov.uk",".gov.au",".gov.ca",".edu",".edu.au",".int",".europa.eu")) or host in {"who.int","un.org","europa.eu","gob.cl","bcn.cl","aegh.org"}
  if oficial or any(host==d or host.endswith("."+d) for d in SERVICIOS_OFICIALES):tipo="OFICIAL"
  elif any(x in host for x in ("arxiv.org","pubmed.ncbi.nlm.nih.gov","doi.org","zenodo.org","osf.io","scielo.org")) or url.lower().endswith(".pdf"):tipo="PRIMARIA"
  elif any(host==d or host.endswith("."+d) for d in MEDIOS):tipo="MEDIATICA"
