@@ -63,6 +63,8 @@ def test_android_onion_links_are_routed_to_tor_browser_bridge():
     assert 'u.hostname.toLowerCase().endsWith(".onion")' in app
     assert 'tor_indexed_url_count' in app
     assert 'tor_rejected_url_count' in app
+    assert 'tor_query_error_count' in app
+    assert 'fallos parciales' in app
     assert 'page_status==="tor_read"?"leída por Tor"' in app
     assert 'solo extracto' in app
     assert 'org.torproject.torbrowser' in workflow
