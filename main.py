@@ -5,10 +5,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator
+from typing import Literal
+import httpx
 
 from intent_classifier import classify_intent
 from query_builder import construir_query
@@ -30,7 +32,7 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Groq-API-Key"],
 )
 
 _REQUESTS_BY_IP = {}
@@ -42,7 +44,7 @@ _LAST_CLEANUP = time.monotonic()
 async def enforce_rate_limit(request: Request, call_next):
     global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" else None
+    limit = (20 if path == "/chat" else 10) if method == "POST" and path in {"/chat", "/llm/chat"} else 60 if method == "GET" else None
     if limit is not None:
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
@@ -80,6 +82,21 @@ class ChatRequest(BaseModel):
             raise ValueError("message must not contain null bytes")
         return value
 
+class LLMMessage(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: StrictStr = Field(min_length=1, max_length=12000)
+
+    @field_validator("content")
+    @classmethod
+    def reject_null_bytes(cls, value):
+        if "\x00" in value:
+            raise ValueError("message must not contain null bytes")
+        return value
+
+
+class LLMRequest(BaseModel):
+    messages: list[LLMMessage] = Field(min_length=1, max_length=16)
+
 
 @app.get("/", include_in_schema=False)
 async def home():
@@ -94,6 +111,56 @@ async def css():
 @app.get("/app.js", include_in_schema=False)
 async def js():
     return FileResponse(ROOT / "web" / "app.js", media_type="application/javascript")
+
+
+@app.post("/llm/chat")
+async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
+    """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
+    key = x_groq_api_key.strip()
+    if not key.startswith("gsk_") or len(key) < 24 or len(key) > 256:
+        raise HTTPException(status_code=401, detail={"error": "invalid_api_key_format"})
+    body = {
+        "model": "openai/gpt-oss-120b",
+        "messages": [item.model_dump() for item in payload.messages],
+        "temperature": 0.3,
+        "max_completion_tokens": 2048,
+        "reasoning_effort": "high",
+        "include_reasoning": False,
+        "stream": False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json=body,
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail={"error": "model_timeout"})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail={"error": "model_connection_failed"})
+
+    if upstream.status_code == 429:
+        retry_after = upstream.headers.get("Retry-After", "30")
+        raise HTTPException(status_code=429, detail={"error": "provider_rate_limit", "retry_after": retry_after},
+                            headers={"Retry-After": retry_after})
+    if upstream.status_code in (401, 403):
+        raise HTTPException(status_code=401, detail={"error": "provider_key_rejected"})
+    if upstream.status_code >= 500:
+        raise HTTPException(status_code=502, detail={"error": "provider_unavailable"})
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=502, detail={"error": "provider_request_rejected"})
+
+    try:
+        data = upstream.json()
+        answer = data["choices"][0]["message"]["content"]
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("empty completion")
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail={"error": "invalid_provider_response"})
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+    return {"status": "ok", "provider": "Groq", "model": "openai/gpt-oss-120b",
+            "answer": answer.strip(), "usage": usage}
 
 
 @app.get("/health")
