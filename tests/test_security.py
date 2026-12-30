@@ -3,21 +3,30 @@ from fastapi.testclient import TestClient
 import main
 
 
+class FakeRedis:
+    def __init__(self):
+        self.counts = {}
+
+    async def eval(self, script, numkeys, key, ttl):
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return self.counts[key]
+
+
 def setup_function():
-    main._REQUESTS_BY_IP.clear()
-    main._LAST_CLEANUP = main.time.monotonic()
+    main.redis_client = FakeRedis()
 
 
-def test_rate_limit_returns_429_after_threshold():
+def test_rate_limit_returns_429_on_request_51():
     client = TestClient(main.app)
-    for _ in range(20):
+    for number in range(1, 51):
         response = client.post("/chat", json={"message": "hola"})
-        assert response.status_code == 200
+        assert response.status_code == 200, f"request {number}: {response.status_code}"
     limited = client.post("/chat", json={"message": "hola"})
     assert limited.status_code == 429
     assert limited.json()["error"] == "rate_limit"
-    assert limited.headers.get("Retry-After")
-    assert limited.json()["retry_after"] == int(limited.headers["Retry-After"])
+    assert limited.json()["limit"] == 50
+    assert limited.json()["period"] == "24h"
+    assert limited.headers["Retry-After"] == str(limited.json()["retry_after"])
 
 
 def test_cors_blocks_unknown_origin():
@@ -56,27 +65,33 @@ def test_rate_limit_uses_forwarded_client_ip():
     client = TestClient(main.app)
     ip_a = {"X-Forwarded-For": "198.51.100.11"}
     ip_b = {"X-Forwarded-For": "198.51.100.12"}
-    for _ in range(20):
+    for _ in range(50):
         assert client.post("/chat", headers=ip_a, json={"message": "hola"}).status_code == 200
     assert client.post("/chat", headers=ip_a, json={"message": "hola"}).status_code == 429
     assert client.post("/chat", headers=ip_b, json={"message": "hola"}).status_code == 200
 
 
-def test_get_and_post_rate_limits_are_independent():
+def test_get_health_is_not_limited_by_chat_counter():
     client = TestClient(main.app)
     headers = {"X-Forwarded-For": "198.51.100.88"}
-    for _ in range(60):
+    for _ in range(70):
         assert client.get("/health", headers=headers).status_code == 200
-    for _ in range(20):
+    for _ in range(50):
         assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 200
-    limited_get = client.get("/health", headers=headers)
-    assert limited_get.status_code == 429
-    assert limited_get.json()["error"] == "rate_limit"
-    assert limited_get.headers.get("Retry-After")
-    assert limited_get.json()["retry_after"] == int(limited_get.headers["Retry-After"])
-    limited_post = client.post("/chat", headers=headers, json={"message": "hola"})
-    assert limited_post.status_code == 429
-    assert limited_post.headers.get("Retry-After")
+    assert client.get("/health", headers=headers).status_code == 200
+    assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 429
+
+
+def test_rate_limit_fails_closed_when_redis_is_unavailable():
+    class BrokenRedis:
+        async def eval(self, *args):
+            raise main.RedisError("connection unavailable")
+
+    main.redis_client = BrokenRedis()
+    client = TestClient(main.app)
+    response = client.post("/chat", json={"message": "hola"})
+    assert response.status_code == 503
+    assert response.json()["error"] == "rate_limit_storage_unavailable"
 
 
 def test_groq_proxy_uses_transient_key_and_pins_model(monkeypatch):
