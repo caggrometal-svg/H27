@@ -39,3 +39,17 @@ def test_official_adn_definition_is_normalized_without_provider_metadata():
         {"level": "ALTA"},
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
+
+
+def test_earth_shape_relevance_rejects_flat_earth_society_membership_claim():
+    assert not _texto_relevante(
+        "The Flat Earth Society is opening membership to new members.",
+        "la tierra es plana",
+    )
+
+
+def test_earth_shape_relevance_accepts_geodesy_evidence():
+    assert _texto_relevante(
+        "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
+        "la tierra es plana",
+    )
