@@ -339,7 +339,7 @@ async def chat(request: ChatRequest):
         if resultado.get("results"):
             try:
                 resultado["results"] = await asyncio.wait_for(
-                    enrich_all_pages(resultado["results"], public_limit=4, onion_limit=2), timeout=8.0
+                    enrich_all_pages(resultado["results"], public_limit=4, onion_limit=2), timeout=10.0
                 )
             except Exception as exc:
                 print(json.dumps({
