@@ -81,3 +81,17 @@ def test_named_entity_in_query_aligns_official_source():
     assert result["breakdown"][0]["aplica"] is False
     assert "entidad_ancla" in result["breakdown"][0]["razon"]
     assert result["score"] == 0.5
+
+
+def test_earth_shape_terms_align_with_noaa_geodesy_source():
+    source = {
+        "url": "https://geodesy.noaa.gov/research/geopotential-datums/geopotential-surface.shtml",
+        "tipo": "OFICIAL",
+        "peso": 1.0,
+        "snippet": "The Earth's shape can be described as an ellipsoid or an oblate spheroid.",
+    }
+    result = confidence_scorer.puntuar_confianza(
+        [], [source], [], claim_principal="Earth shape oblate spheroid"
+    )
+    assert result["breakdown"][0]["jaccard"] > 0.15
+    assert result["breakdown"][0]["aplica"] is True
