@@ -13,10 +13,15 @@ def test_unverified_source_does_not_inflate_confidence():
 
 
 def test_verified_claim_uses_agreement_and_independence_formula():
+    unique_contexts = [
+        "laboratory sample cohort alpha microscopy analysis",
+        "field survey cohort beta statistical analysis",
+        "archival observation cohort gamma replication analysis",
+    ]
     sources = [
         {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
          "title": f"claim matching evidence dataset {i}",
-         "snippet": f"claim matching evidence from independent measurement dataset {i} with distinct methods", "peso": 1.0}
+         "snippet": f"claim matching evidence from independent measurement dataset; {unique_contexts[i]}", "peso": 1.0}
         for i in range(3)
     ]
     claims = [
