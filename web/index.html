@@ -67,7 +67,7 @@
         <button class="secondary-button" id="llm-test" type="button">PROBAR CLAVE</button>
         <button class="primary-button" id="llm-save" type="button">ACTIVAR H27 IA</button>
       </div>
-      <p class="test-status" id="llm-status" role="status" aria-live="polite">Sin clave: H27 responderá con el motor local. La clave se mantiene solo en sessionStorage de esta sesión y nunca se envía a Render.</p>
+      <p class="test-status" id="llm-status" role="status" aria-live="polite">Sin clave: H27 responderá con el motor local. La clave se conserva en sessionStorage y se reenvía temporalmente por HTTPS a través de Render; no se guarda en el servidor.</p>
       <div class="security-note">Seguridad: utiliza tu propia clave y evita configurar H27 en dispositivos compartidos. La clave permanece en el navegador, pero cualquier código ejecutado en esa sesión podría acceder a ella. Groq recomienda un proxy de servidor para aplicaciones públicas.</div>
       <div class="settings-actions">
         <button class="secondary-button" id="llm-close" type="button">CERRAR</button>
