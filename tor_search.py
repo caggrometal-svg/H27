@@ -238,6 +238,7 @@ async def buscar_tor(query):
 
             combined_rows = []
             attempts_used = 0
+            query_used = ""
             for search_query in query_variants:
                 attempts_used += 1
                 response = await client.get(
@@ -252,6 +253,7 @@ async def buscar_tor(query):
                 combined_rows.extend(parser.rows)
                 results = _normalise_onion_results(combined_rows)
                 if results:
+                    query_used = search_query
                     break
 
         results = _normalise_onion_results(combined_rows)
@@ -275,6 +277,7 @@ async def buscar_tor(query):
             "http_status": http_status, "form_token_detected": token_detected,
             "result_markup_detected": result_markup_detected,
             "onion_url_count": len(results), "query_attempts": attempts_used,
+            "query_used": query_used,
         }
         if error:
             result["error"] = error
