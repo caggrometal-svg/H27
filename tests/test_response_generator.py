@@ -268,5 +268,5 @@ def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
         [],
         {"score": 0.5, "level": "MEDIA"},
     )
-    assert answer.startswith("No. La evidencia oficial consultada indica")
-    assert "CDC y el Portal Europeo" in answer
+    assert answer.startswith("La evidencia contrastada entre dos dominios independientes indica")
+    assert "no modifican el ADN humano" in answer
