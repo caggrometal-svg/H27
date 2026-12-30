@@ -554,7 +554,7 @@ async def buscar(query):
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
     raw_tor_rows = tor_result.get("results", [])
-    tor_rows = _filter_relevant(raw_tor_rows, query)
+    tor_rows = _filter_relevant(raw_tor_rows, tor_result.get("query_used") or query)
     if tor_result.get("status") == "ok" and not tor_rows:
         tor_result = {**tor_result, "status": "empty"}
     for row in tor_rows:
