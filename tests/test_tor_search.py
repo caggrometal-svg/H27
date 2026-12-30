@@ -43,9 +43,12 @@ def test_ahmia_redirect_url_is_unwrapped():
     assert _onion_target(wrapped) == "http://abc123.onion/"
 
 
-def test_ahmia_parser_extracts_result_rows():
+def test_ahmia_parser_extracts_token_and_result_rows():
     parser = _AhmiaParser()
     parser.feed("""
+      <form id="searchForm">
+        <input type="hidden" name="csrf" value="token123">
+      </form>
       <ul>
         <li class="result">
           <h4><a href="http://abc123.onion/page">Example hidden service</a></h4>
@@ -54,15 +57,17 @@ def test_ahmia_parser_extracts_result_rows():
       </ul>
     """)
     rows = _normalise_onion_results(parser.rows)
+    assert parser.token_name == "csrf"
+    assert parser.token_value == "token123"
     assert len(rows) == 1
     assert rows[0]["url"] == "http://abc123.onion/page"
     assert rows[0]["title"] == "Example hidden service"
     assert "indexed" in rows[0]["snippet"]
 
 
-@pytest.mark.asyncio
-async def test_disabled_tor_does_not_open_a_proxy(monkeypatch):
+def test_disabled_tor_does_not_open_a_proxy(monkeypatch):
     monkeypatch.setenv("H27_TOR_ENABLED", "false")
-    result = await buscar_tor("test")
+    import asyncio
+    result = asyncio.run(buscar_tor("test"))
     assert result["status"] == "disabled"
     assert result["results"] == []
