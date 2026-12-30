@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0E1513">
   <meta name="description" content="H27 — Análisis crítico basado en evidencia, interpretación e incertidumbre.">
   <title>H27</title>
-  <link rel="stylesheet" href="/style.css?v=7">
+  <link rel="stylesheet" href="/style.css?v=8">
 </head>
 <body>
   <div class="app-shell">
@@ -16,6 +16,7 @@
         <button class="name-edit" id="rename-ai" type="button" aria-label="Cambiar nombre de la IA" title="Cambiar nombre de la IA">✎</button>
       </div>
       <div class="header-actions">
+        <button class="settings-button" id="settings-open" type="button" aria-label="Configurar motor de IA" title="Configurar motor de IA">IA</button>
         <div class="status active" id="status" aria-live="polite">
           <span class="status-dot"></span>
           <span id="status-text">Motor local · Python</span>
@@ -53,6 +54,26 @@
       </form>
     </section>
   </div>
-  <script src="/app.js?v=8" defer></script>
+
+  <div class="modal-backdrop" id="llm-dialog" hidden>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="llm-title">
+      <div class="eyebrow">MOTOR COGNITIVO</div>
+      <h2 id="llm-title">Conectar inteligencia generativa</h2>
+      <p class="settings-copy">Proveedor: Groq. Modelo: GPT-OSS 120B con razonamiento alto. La búsqueda y el análisis de evidencia siguen bajo el control del núcleo Python de H27.</p>
+      <label for="groq-key">Clave API de Groq</label>
+      <input id="groq-key" name="groq-key" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_…">
+      <div class="settings-actions">
+        <button class="secondary-button" id="llm-disconnect" type="button">DESCONECTAR</button>
+        <button class="secondary-button" id="llm-test" type="button">PROBAR CLAVE</button>
+        <button class="primary-button" id="llm-save" type="button">ACTIVAR H27 IA</button>
+      </div>
+      <p class="test-status" id="llm-status" role="status" aria-live="polite">Sin clave: H27 responderá con el motor local. La clave se conserva en sessionStorage y se reenvía temporalmente por HTTPS a través de Render; no se guarda en el servidor.</p>
+      <div class="security-note">Seguridad: utiliza tu propia clave y evita configurar H27 en dispositivos compartidos. La clave permanece en el navegador, pero cualquier código ejecutado en esa sesión podría acceder a ella. Groq recomienda un proxy de servidor para aplicaciones públicas.</div>
+      <div class="settings-actions">
+        <button class="secondary-button" id="llm-close" type="button">CERRAR</button>
+      </div>
+    </section>
+  </div>
+  <script src="/app.js?v=9" defer></script>
 </body>
 </html>

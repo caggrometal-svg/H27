@@ -1,14 +1,16 @@
-"""API H27: motor determinista de análisis escéptico, sin proveedores externos."""
+"""API H27: orquestador Python de investigación y síntesis con LLM opcional."""
 import asyncio
 import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, StrictStr, field_validator
+from pydantic import BaseModel, Field, StrictStr, field_validator, model_validator
+from typing import Literal
+import httpx
 
 from intent_classifier import classify_intent
 from query_builder import construir_query
@@ -20,8 +22,8 @@ from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="H27 — Motor escéptico propio", version="2.1.0",
-              description="Motor heurístico Python auditable; sin inferencia externa.")
+app = FastAPI(title="H27 — IA híbrida", version="3.0.0",
+              description="Orquestación Python de investigación y evidencia con modelo generativo opcional en cliente.")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -30,7 +32,7 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Groq-API-Key"],
 )
 
 _REQUESTS_BY_IP = {}
@@ -42,12 +44,12 @@ _LAST_CLEANUP = time.monotonic()
 async def enforce_rate_limit(request: Request, call_next):
     global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = 20 if path == "/chat" and method == "POST" else 60 if method == "GET" else None
+    limit = (20 if path == "/chat" else 10) if method == "POST" and path in {"/chat", "/llm/chat"} else 60 if method == "GET" else None
     if limit is not None:
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
         client_ip = forwarded_ip or (request.client.host if request.client else "unknown")
-        rate_key = (client_ip, "chat" if path == "/chat" and method == "POST" else "get")
+        rate_key = (client_ip, "llm" if path == "/llm/chat" else "chat" if path == "/chat" and method == "POST" else "get")
         async with _RATE_LIMIT_LOCK:
             if now - _LAST_CLEANUP >= 60:
                 for key, values in list(_REQUESTS_BY_IP.items()):
@@ -80,6 +82,27 @@ class ChatRequest(BaseModel):
             raise ValueError("message must not contain null bytes")
         return value
 
+class LLMMessage(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: StrictStr = Field(min_length=1, max_length=12000)
+
+    @field_validator("content")
+    @classmethod
+    def reject_null_bytes(cls, value):
+        if "\x00" in value:
+            raise ValueError("message must not contain null bytes")
+        return value
+
+
+class LLMRequest(BaseModel):
+    messages: list[LLMMessage] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def bound_total_prompt_size(self):
+        if sum(len(item.content) for item in self.messages) > 40000:
+            raise ValueError("total prompt exceeds 40000 characters")
+        return self
+
 
 @app.get("/", include_in_schema=False)
 async def home():
@@ -96,19 +119,75 @@ async def js():
     return FileResponse(ROOT / "web" / "app.js", media_type="application/javascript")
 
 
+@app.post("/llm/chat")
+async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
+    """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
+    key = x_groq_api_key.strip()
+    if not key.startswith("gsk_") or len(key) < 24 or len(key) > 256:
+        raise HTTPException(status_code=401, detail={"error": "invalid_api_key_format"})
+    body = {
+        "model": "openai/gpt-oss-120b",
+        "messages": [item.model_dump() for item in payload.messages],
+        "temperature": 0.6,
+        "max_completion_tokens": 2048,
+        "reasoning_effort": "high",
+        "include_reasoning": False,
+        "stream": False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json=body,
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail={"error": "model_timeout"})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail={"error": "model_connection_failed"})
+
+    if upstream.status_code == 429:
+        retry_after = upstream.headers.get("Retry-After", "30")
+        raise HTTPException(status_code=429, detail={"error": "provider_rate_limit", "retry_after": retry_after},
+                            headers={"Retry-After": retry_after})
+    if upstream.status_code in (401, 403):
+        raise HTTPException(status_code=401, detail={"error": "provider_key_rejected"})
+    if upstream.status_code >= 500:
+        raise HTTPException(status_code=502, detail={"error": "provider_unavailable"})
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=502, detail={"error": "provider_request_rejected"})
+
+    try:
+        data = upstream.json()
+        answer = data["choices"][0]["message"]["content"]
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("empty completion")
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail={"error": "invalid_provider_response"})
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+    return {"status": "ok", "provider": "Groq", "model": "openai/gpt-oss-120b",
+            "answer": answer.strip(), "usage": usage}
+
+
 @app.get("/health")
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
             "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
-            "engine": "heuristic-python", "external_model_providers": 0,
+            "engine": "python-research-orchestrator",
+            "server_side_model_providers": 1,
+            "llm_provider": "Groq",
+            "llm_model": "openai/gpt-oss-120b",
+            "llm_key_source": "user-supplied-per-request",
+            "llm_key_persisted": False,
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
-            "api_keys_required": False, "web_search": "Clawifi MCP with WebRouter fallback",
+            "api_keys_required": False, "client_llm_api_key_required": True,
+            "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @app.get("/ready")
 async def ready():
-    return {"status": "ready", "app": "H27", "engine": "heuristic-python"}
+    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator", "llm_provider": "Groq optional"}
 
 
 def _consulta_con_contexto(pregunta, history):
@@ -148,16 +227,42 @@ async def chat(request: ChatRequest):
         pregunta, intent, resultado, fuentes, claims, conflictos, confianza, history=history
     )
     mostrar_fuentes = solicita_fuentes(pregunta)
+    fuentes_publicas = [
+        {"title": str(x.get("title") or "Fuente")[:300],
+         "url": str(x.get("url") or "")[:2000],
+         "snippet": str(x.get("snippet") or "")[:1800],
+         "tipo": str(x.get("tipo") or "DESCONOCIDA"),
+         "peso": x.get("peso")}
+        for x in fuentes[:8]
+    ]
+    contexto_llm = {
+        "intent": intent,
+        "research_status": resultado.get("status", "skipped"),
+        "research_provider": resultado.get("provider", "none"),
+        "tor_status": resultado.get("tor_status", "disabled"),
+        "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
+        "sources": fuentes_publicas,
+        "claims": [
+            {"text": str(x.get("texto") or "")[:700],
+             "source": str(x.get("fuente") or "")[:2000]}
+            for x in claims[:12]
+        ],
+        "contradictions": conflictos[:6],
+        "confidence": confianza if resultado.get("status") == "ok" else None,
+    }
     return {
         "status": "ok", "intent": intent, "answer": respuesta,
-        "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
-        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes] if mostrar_fuentes else []),
+        "query": contexto_llm["query"],
+        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes_publicas] if mostrar_fuentes else []),
+        "source_links": fuentes_publicas,
         "claims": claims[:16] if mostrar_fuentes else [],
         "contradictions": conflictos[:8] if mostrar_fuentes else [],
         "confidence": confianza if mostrar_fuentes else None,
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
         "tor_status": resultado.get("tor_status", "disabled"),
-        "engine": "heuristic-python", "external_models_configured": False,
+        "engine": "python-research-orchestrator",
+        "llm_provider": "Groq", "llm_model": "openai/gpt-oss-120b",
+        "llm_context": contexto_llm,
     }
 
 
