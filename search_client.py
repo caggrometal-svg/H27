@@ -35,6 +35,8 @@ def _query_terms(query):
     value = "".join(char for char in value if not unicodedata.combining(char))
     tokens = re.findall(r"[a-z0-9]{3,}", value)
     aliases = {
+        "adn": {"adn", "dna", "deoxyribonucleic", "genetic"},
+        "dna": {"dna", "adn", "deoxyribonucleic", "genetic"},
         "buscador": {"buscador", "search", "engine"},
         "servicios": {"servicios", "services"},
         "ocultos": {"ocultos", "hidden"},
@@ -332,10 +334,13 @@ async def buscar(query):
         return {"status": "unavailable", "provider": "none", "results": [],
                 "error": "La consulta de búsqueda está vacía."}
 
-    searches = (
+    searches = [
         query + " sitio oficial documentación fuente primaria",
         query + " análisis independiente crítica experiencia usuarios",
-    )
+    ]
+    if re.search(r"\badn\b", query, re.I):
+        searches.append(query + " DNA ácido desoxirribonucleico genética")
+        searches.append("DNA deoxyribonucleic acid definition genetics")
     outcomes = await asyncio.gather(*(_buscar_una(q, query) for q in searches),
                                     return_exceptions=True)
     combined, seen, providers, errors = [], set(), [], []

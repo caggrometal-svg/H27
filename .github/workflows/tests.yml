@@ -333,9 +333,12 @@ jobs:
           run_query Q2 "quién eres"
           run_query Q3 "la tierra es plana"
           run_query Q4 "la vacuna mRNA modifica el ADN humano, dame fuentes"
+          run_query Q5 "Qué es el ADN?"
+          run_query Q6 "Tu nombre ?"
+          run_query Q7 "H9la"
           python - <<'PY'
           import json
-          q1, q2, q3, q4 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 5)]
+          q1, q2, q3, q4, q5, q6, q7 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 8)]
           assert q1["intent"] == "SALUDO" and q1["research_status"] == "skipped"
           assert q1["sources"] == [] and q1["claims"] == [] and q1["query"] == ""
           assert q1["confidence"] is None and "Hola." in q1["answer"]
@@ -343,8 +346,8 @@ jobs:
           assert q2["sources"] == [] and q2["confidence"] is None
           assert "Soy H27" in q2["answer"] and "HECHOS VERIFICABLES" not in q2["answer"]
           assert q3["research_status"] == "ok"
+          assert q3["answer"] == "No puedo verificarlo con las fuentes disponibles."
           assert q3["sources"] == [] and q3["claims"] == [] and q3["confidence"] is None
-          assert "PERSPECTIVA H27" not in q3["answer"] and "http" not in q3["answer"]
           assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
           # Source labels describe domain provenance, not viewpoint. Fact-checking
@@ -354,5 +357,10 @@ jobs:
           assert {"OFICIAL", "PRIMARIA"} & types, types
           assert "SÍNTESIS H27" in q4["answer"]
           assert q4["confidence"] is not None
-          print("Q1-Q4 conversational and source-disclosure assertions passed")
+          assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
+          assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
+          assert "ADN" in q5["answer"].upper() or "DNA" in q5["answer"].upper()
+          assert q6["intent"] == "META" and "Soy H27" in q6["answer"] and q6["sources"] == []
+          assert q7["intent"] == "SALUDO" and q7["answer"] == "Hola. ¿Qué quieres revisar?"
+          print("Q1-Q7 production conversational, relevance and source assertions passed")
           PY

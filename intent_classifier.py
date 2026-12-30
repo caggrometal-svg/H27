@@ -5,14 +5,16 @@ import unicodedata
 SALUDOS = {"hola", "holi", "hi", "hello", "buenas", "buenos dias",
            "buenas tardes", "buenas noches", "hey", "que tal", "como estas"}
 META = {
-    "quien eres", "que haces", "como funcionas", "para que sirves",
+    "quien eres", "que eres", "que haces", "como funcionas", "para que sirves",
+    "identificate", "presentate", "introduce yourself", "identify yourself",
     "estas online", "estas conectado", "estas conectada", "sigues ahi",
     "que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "que hacemos ahora", "continuamos", "como seguimos",
     "me entiendes", "funcionas", "estas disponible", "puedes hablar",
     "tu nombre", "como te llamas", "cual es tu nombre", "como te puedo llamar",
     "quien eres tu", "eres h27", "nombre tienes",
     "who are you", "what are you", "what do you do", "how do you work",
-    "are you online", "are you there", "what is your name", "what's your name"
+    "are you online", "are you there", "are you connected", "are you available",
+    "can you talk", "what is your name", "what's your name"
 }
 CORTESIA = {"gracias", "muchas gracias", "vale", "ok", "okay", "entiendo",
             "perfecto", "de acuerdo", "listo", "adios", "hasta luego"}

@@ -17,3 +17,8 @@ def test_build_query_removes_search_instructions_but_keeps_subject_terms():
     assert "busca" not in terms
     assert "fuentes" not in terms
     assert "verificables" not in terms
+
+
+def test_build_query_preserves_crypto_pair_ticker():
+    query = query_builder.construir_query("BTC:USD")
+    assert "BTC:USD" in query
