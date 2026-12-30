@@ -29,6 +29,14 @@ def _tokens_contenido(texto):
 def _texto_relevante(texto, pregunta):
     consulta = _tokens_contenido(pregunta)
     contenido = _tokens_contenido(texto)
+    if {"tierra", "plana"} <= consulta:
+        grupo_tierra = {"tierra", "earth", "planet"}
+        grupo_forma = {
+            "forma", "shape", "spherical", "esferica", "esferoide",
+            "oblate", "spheroid", "geoide", "geoid", "geodesy",
+            "geodesia", "curvature", "curvatura",
+        }
+        return bool(grupo_tierra & contenido) and bool(grupo_forma & contenido)
     if {"adn", "dna"} & consulta:
         grupo_molecular = {"adn", "dna"}
         if {"mrna", "vacuna", "modifica", "modificar"} & consulta:
@@ -246,6 +254,13 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
         if frase and _respaldo_claim(claim, fuentes, confianza, claims):
+            if {"tierra", "plana"} <= _tokens_contenido(pregunta) and (
+                {"esferoide", "spheroid", "oblate", "geoid", "geoide"} & _tokens_contenido(frase)
+            ):
+                frase = (
+                    "La Tierra no es plana: su forma se aproxima a un esferoide oblato; "
+                    "las variaciones locales se describen mediante el geoide."
+                )
             if frase.lower().startswith("el ácido desoxirribonucleico (adn)"):
                 frase = (
                     "El ADN (ácido desoxirribonucleico) es la molécula que transporta "

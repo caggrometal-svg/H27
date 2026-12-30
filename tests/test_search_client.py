@@ -126,7 +126,7 @@ def test_expanded_query_retries_exact_user_wording(monkeypatch):
     expected = _norm([{
         "title": "Flat Earth: evidence about our planet",
         "url": "https://example.org/earth",
-        "snippet": "Scientific evidence shows Earth is not flat.",
+        "snippet": "Scientific evidence about Earth shape shows Earth is not flat.",
     }])
 
     async def clawifi(_query):
@@ -324,3 +324,18 @@ def test_chat_uses_clawifi_once_for_multiple_search_variants(monkeypatch):
     assert len(webrouter_calls) == 1
     assert result["status"] == "ok"
     assert "WebRouter" in result["provider"]
+
+
+def test_earth_shape_relevance_rejects_flat_earth_society_membership_page():
+    society = [{
+        "title": "The Flat Earth Society",
+        "url": "https://theflatearthsociety.org/home/index.php",
+        "snippet": "The Flat Earth Society is launching its new website and opening membership.",
+    }]
+    scientific = [{
+        "title": "Earth shape and geodesy",
+        "url": "https://science.nasa.gov/earth/",
+        "snippet": "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
+    }]
+    assert _filter_relevant(society, "la tierra es plana") == []
+    assert _filter_relevant(scientific, "la tierra es plana") == scientific

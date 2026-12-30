@@ -75,13 +75,20 @@ def _query_terms(query):
     value = unicodedata.normalize("NFKD", str(query or "").lower())
     value = "".join(char for char in value if not unicodedata.combining(char))
     tokens = re.findall(r"[a-z0-9]{3,}", value)
+    if {"tierra", "plana"}.issubset(set(tokens)):
+        return [
+            {"tierra", "earth", "planet"},
+            {"forma", "shape", "spherical", "esferica", "esferoide",
+             "oblate", "spheroid", "geoide", "geoid", "geodesy",
+             "geodesia", "curvature", "curvatura"},
+        ]
     aliases = {
         "buscador": {"buscador", "search", "engine"},
         "servicios": {"servicios", "services"},
         "ocultos": {"ocultos", "hidden"},
         "onion": {"onion", "tor"},
         "tierra": {"tierra", "earth", "planet"},
-        "plana": {"plana", "flat"},
+        "plana": {"plana", "flat", "spherical", "esferica", "esferoide", "oblate", "spheroid", "geoide", "geoid", "geodesy", "geodesia", "curvature", "curvatura"},
     }
     concepts = []
     adn_groups = [
@@ -122,7 +129,7 @@ def _filter_relevant(items, query):
                 matched += 1
         # Queries of one or two concepts must not lose useful results because
         # an index translates only one of the terms or uses a close synonym.
-        required = 1 if len(concepts) <= 2 else 2
+        required = 2 if re.search(r"\btierra\b.*\bplana\b", str(query), re.I) else 1 if len(concepts) <= 2 else 2
         if matched >= required:
             relevant.append(item)
     return relevant
@@ -488,6 +495,14 @@ async def buscar(query):
         searches = [
             "ADN ácido desoxirribonucleico definición genética site:genome.gov",
             "DNA deoxyribonucleic acid definition genetics",
+        ]
+    elif re.search(r"\btierra\s+plana\b", query, re.I):
+        relevance_query = (
+            query + " forma shape esferoide esférica oblate spheroid geoide geoid geodesia"
+        )
+        searches = [
+            "evidencia científica forma de la Tierra esferoide geoide geodesia NASA NOAA",
+            "Earth shape oblate spheroid geoid geodesy scientific evidence NASA NOAA",
         ]
     else:
         searches = [

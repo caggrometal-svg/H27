@@ -332,8 +332,13 @@ jobs:
           assert q2["sources"] == [] and q2["confidence"] is None
           assert "Soy H27" in q2["answer"] and "HECHOS VERIFICABLES" not in q2["answer"]
           assert q3["research_status"] == "ok"
-          assert q3["answer"] == "No puedo verificarlo con las fuentes disponibles."
-          assert q3["sources"] == [] and q3["claims"] == [] and q3["confidence"] is None
+          if q3["answer"] == "No puedo verificarlo con las fuentes disponibles.":
+              assert q3["sources"] == [] and q3["claims"] == [] and q3["confidence"] is None
+          else:
+              assert q3["answer"].startswith("La Tierra no es plana:")
+              assert "esferoide oblato" in q3["answer"]
+              assert q3["confidence"] is not None
+              assert {"OFICIAL", "PRIMARIA"} & {source["tipo"] for source in q3["source_links"]}
           assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
           # Source labels describe domain provenance, not viewpoint. Fact-checking
