@@ -160,7 +160,7 @@ def test_factual_confidence_requires_extracted_aligned_claims():
 
 
 
-def test_chat_meta_intents_return_fixed_meta_confidence():
+def test_chat_meta_intents_return_fixed_meta_confidence(monkeypatch):
     from fastapi.testclient import TestClient
     import main
 
@@ -168,7 +168,7 @@ def test_chat_meta_intents_return_fixed_meta_confidence():
         async def eval(self, script, numkeys, key, ttl):
             return 1
 
-    main.redis_client = FakeRedis()
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
     client = TestClient(main.app)
     for message in ("hola", "quién eres"):
         response = client.post("/chat", json={"message": message})
