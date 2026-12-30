@@ -24,6 +24,7 @@ H27 es una IA híbrida: combina un modelo generativo de lenguaje con un núcleo 
 - La búsqueda utiliza títulos y fragmentos recuperados; no equivale siempre a leer y verificar el documento original completo.
 - La puntuación de confianza Python es una heurística explicable, no una probabilidad científica.
 - La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia.
+- Ninguna categoría (oficial, primaria, mediática, alternativa o corporativa) recibe credibilidad automática. Las afirmaciones factuales requieren corroboración entre dominios independientes; los subdominios de una misma organización cuentan como una sola procedencia.
 - El rate limiting en memoria se aplica por proceso y se reinicia al reiniciar la instancia.
 - El proxy inicial integra Groq y un modelo fijo. La abstracción multi-proveedor (OpenRouter/Gemini) queda como ampliación, no como fallback automático.
 - La APK debug debe instalarse y probarse en un dispositivo Android físico antes de certificar la experiencia móvil.
