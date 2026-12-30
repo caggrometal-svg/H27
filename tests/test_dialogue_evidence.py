@@ -47,9 +47,10 @@ def test_identity_and_introduction_phrases_are_meta():
         assert classify_intent(question) == "META", question
 
 
-def test_online_response_does_not_claim_unverified_connectivity():
+def test_online_response_separates_chat_availability_from_web_connectivity():
     answer = generar_respuesta("¿Estás online?", "META", {}, [], [], [], {})
-    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+    assert "Puedo responder dentro de esta sesión" in answer
+    assert "búsqueda web o Tor" in answer
 
 
 def test_claim_about_planet_identity_does_not_answer_flatness_question():
@@ -125,3 +126,15 @@ def test_meta_answers_are_specific_and_do_not_claim_human_intelligence():
         answer = generar_respuesta(question, classify_intent(question), {}, [], [], [], {})
         assert expected.lower() in answer.lower(), question
         assert "http://" not in answer and "https://" not in answer
+
+
+
+def test_h27_answers_memory_and_consciousness_without_overclaiming():
+    from intent_classifier import classify_intent
+
+    memory = "¿Tienes memoria?"
+    consciousness = "¿Tienes conciencia?"
+    assert classify_intent(memory) == "META"
+    assert classify_intent(consciousness) == "META"
+    assert "almacenamiento local" in generar_respuesta(memory, "META", {}, [], [], [], {})
+    assert "No tengo conciencia" in generar_respuesta(consciousness, "META", {}, [], [], [], {})
