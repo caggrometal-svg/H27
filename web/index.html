@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0E1513">
   <meta name="description" content="H27 — Análisis crítico basado en evidencia, interpretación e incertidumbre.">
-  <title>H27 — Honestidad27</title>
-  <link rel="stylesheet" href="/style.css?v=5">
+  <title>H27</title>
+  <link rel="stylesheet" href="/style.css?v=6">
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="H27, inicio">
-        <span class="brand-mark">H27</span>
-      </a>
+      <div class="brand">
+        <a class="brand-mark" href="/" aria-label="H27, inicio">H27</a>
+        <button class="name-edit" id="rename-ai" type="button" aria-label="Cambiar nombre de la IA" title="Cambiar nombre de la IA">✎</button>
+      </div>
       <div class="header-actions">
         <div class="status active" id="status" aria-live="polite">
           <span class="status-dot"></span>
@@ -23,21 +24,6 @@
     </header>
 
     <main class="chat-layout">
-      <section class="intro" id="intro">
-        <div class="eyebrow">ANÁLISIS INDEPENDIENTE</div>
-        <h1>No busco darte la razón.<br><span>Busco qué es cierto.</span></h1>
-        <p>Examinamos afirmaciones con evidencia, criterio y transparencia.</p>
-        <div class="principles" aria-label="Principios de análisis">
-          <span>01 Hechos verificables</span>
-          <span>02 Interpretación crítica</span>
-          <span>03 Incertidumbre explícita</span>
-        </div>
-        <div class="welcome-note intro-note">
-          <span class="welcome-rule" aria-hidden="true"></span>
-          <p>Código auditable · Sin API ni modelos externos.</p>
-        </div>
-      </section>
-
       <section class="conversation" id="conversation" aria-live="polite" aria-label="Conversación"></section>
       <div class="pending" id="pending" hidden><span class="loader"></span><span>H27 está analizando...</span></div>
 
@@ -53,6 +39,20 @@
     </main>
   </div>
 
-  <script src="/app.js?v=4" defer></script>
+  <div class="modal-backdrop" id="name-dialog" hidden>
+    <section class="settings-panel name-panel" role="dialog" aria-modal="true" aria-labelledby="name-title">
+      <div class="eyebrow">PERSONALIZACIÓN</div>
+      <h2 id="name-title">Ponle un nombre a tu IA</h2>
+      <p class="settings-copy">Su nombre predeterminado es H27. Puedes elegir otro y cambiarlo más adelante.</p>
+      <form id="name-form">
+        <label for="ai-name">Nombre de la IA</label>
+        <input id="ai-name" name="ai-name" type="text" maxlength="32" value="H27" autocomplete="off" required>
+        <div class="settings-actions">
+          <button class="primary-button" type="submit">CONTINUAR</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <script src="/app.js?v=5" defer></script>
 </body>
 </html>
