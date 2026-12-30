@@ -73,3 +73,22 @@ def test_groq_does_not_retry_invalid_credentials(monkeypatch):
     assert response.status_code == 401
     assert response.json()["detail"]["error"] == "provider_key_rejected"
     assert fake.calls == 1
+
+
+
+def test_groq_status_classifier_never_retries_credentials():
+    assert main.classify_status(200) is None
+    for status in (408, 425, 429, 500, 503, 599):
+        try:
+            main.classify_status(status)
+        except main.RetryableError:
+            pass
+        else:
+            raise AssertionError(f"{status} should be retryable")
+    for status in (400, 401, 403, 404, 422):
+        try:
+            main.classify_status(status)
+        except main.NonRetryableError:
+            pass
+        else:
+            raise AssertionError(f"{status} must not be retried")
