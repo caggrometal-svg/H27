@@ -121,7 +121,7 @@ def test_tor_timeout_does_not_break_conventional_results(monkeypatch):
     import asyncio
     import search_client
 
-    async def normal(_query):
+    async def normal(_query, _relevance_query=None):
         return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
                 "DuckDuckGo", [])
 
@@ -134,7 +134,7 @@ def test_tor_timeout_does_not_break_conventional_results(monkeypatch):
     monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
     monkeypatch.setattr(search_client, "TOR_SEARCH_BUDGET_SECONDS", 0.01)
 
-    result = asyncio.run(search_client.buscar("test query"))
+    result = asyncio.run(search_client.buscar("test onion"))
     assert result["status"] == "ok"
     assert result["results"][0]["url"] == "https://example.org"
     assert result["tor_status"] == "unavailable"
