@@ -29,6 +29,12 @@ def _tokens_contenido(texto):
 def _texto_relevante(texto, pregunta):
     consulta = _tokens_contenido(pregunta)
     contenido = _tokens_contenido(texto)
+    if {"adn", "dna"} & consulta:
+        grupos_adn = (
+            {"adn", "dna"},
+            {"acido", "desoxirribonucleico", "genetic", "genetica"},
+        )
+        return sum(1 for grupo in grupos_adn if grupo & contenido) == 2
     aliases = {
         "adn": {"adn", "dna"},
         "dna": {"dna", "adn"},
