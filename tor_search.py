@@ -20,13 +20,14 @@ TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 def _audit_log(http_status=None, form_token_detected=False,
                result_markup_detected=False, onion_url_count=0,
-               status="unavailable", error=None):
+               status="unavailable", error=None, query_attempts=0):
     print(json.dumps({
         "event": "ahmia_search",
         "http_status": http_status,
         "form_token_detected": bool(form_token_detected),
         "result_markup_detected": bool(result_markup_detected),
         "onion_url_count": int(onion_url_count),
+        "query_attempts": int(query_attempts),
         "status": status,
         "error": error,
     }, ensure_ascii=False), flush=True)
@@ -236,7 +237,9 @@ async def buscar_tor(query):
                 }
 
             combined_rows = []
+            attempts_used = 0
             for search_query in query_variants:
+                attempts_used += 1
                 response = await client.get(
                     base + "/search/",
                     params={"q": search_query, token_parser.token_name: token_parser.token_value},
@@ -248,7 +251,7 @@ async def buscar_tor(query):
                 result_markup_detected = result_markup_detected or parser.result_markup_detected
                 combined_rows.extend(parser.rows)
                 results = _normalise_onion_results(combined_rows)
-                if len(results) >= 8:
+                if results:
                     break
 
         results = _normalise_onion_results(combined_rows)
@@ -265,12 +268,13 @@ async def buscar_tor(query):
             onion_url_count=len(results),
             status=status,
             error=error,
+            query_attempts=attempts_used,
         )
         result = {
             "status": status, "provider": "Ahmia/Tor", "results": results,
             "http_status": http_status, "form_token_detected": token_detected,
             "result_markup_detected": result_markup_detected,
-            "onion_url_count": len(results), "query_attempts": len(query_variants),
+            "onion_url_count": len(results), "query_attempts": attempts_used,
         }
         if error:
             result["error"] = error
