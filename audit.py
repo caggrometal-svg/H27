@@ -30,9 +30,14 @@ async def check(name, operation):
         return {"name": name, "status": "ok",
                 "latency_ms": round((time.perf_counter() - started) * 1000), **data}
     except Exception as exc:
-        return {"name": name, "status": "failed",
-                "latency_ms": round((time.perf_counter() - started) * 1000),
-                "error_type": type(exc).__name__}
+        response = getattr(exc, "response", None)
+        return {
+            "name": name,
+            "status": "failed",
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+            "error_type": type(exc).__name__,
+            "http_status": getattr(response, "status_code", None),
+        }
 
 
 async def run_audit():
@@ -160,6 +165,40 @@ async def run_audit():
         }
 
     checks.append(await check("rate_limit_51", rate_limit_51))
+
+
+    async def health_endpoint():
+        import main
+        body = await main.health()
+        return {
+            "http_status": 200,
+            "body_status": body.get("status"),
+            "deployment_commit": body.get("deployment_commit"),
+            "passed": body.get("status") == "ok",
+        }
+
+    checks.append(await check("health", health_endpoint))
+
+    async def cors_android():
+        from pathlib import Path
+        import main
+        origins = []
+        for middleware in main.app.user_middleware:
+            if getattr(middleware.cls, "__name__", "") == "CORSMiddleware":
+                origins = middleware.kwargs.get("allow_origins", [])
+                break
+        config_path = Path(__file__).with_name("capacitor.config.ts")
+        config = config_path.read_text(encoding="utf-8")
+        required_origins = {"https://localhost", "capacitor://localhost"}
+        enabled = "CapacitorHttp" in config and "enabled: true" in config
+        return {
+            "required_origins": sorted(required_origins),
+            "configured_origins": origins,
+            "capacitor_http_enabled": enabled,
+            "passed": required_origins.issubset(set(origins)) and enabled,
+        }
+
+    checks.append(await check("cors_android_config", cors_android))
     passed = sum(1 for item in checks if item.get("passed") is True)
     return {
         "audit": "H27",
@@ -167,7 +206,15 @@ async def run_audit():
         "checks": checks,
         "checks_passed": passed,
         "checks_total": len(checks),
-        "verdict": "CERTIFICADO" if passed == len(checks) else "PENDIENTE",
+        "clawifi_api_key_configured": bool(os.getenv("CLAWIFI_API_KEY")),
+        "manual_checks": {
+            "android_webview_physical": {
+                "status": "not_executable",
+                "passed": False,
+                "reason": "Requires installed APK, physical Android device and Chrome Remote Inspection.",
+            }
+        },
+        "verdict": "PENDIENTE" if passed == len(checks) else "NO CERTIFICADO",
     }
 
 
