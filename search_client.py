@@ -490,35 +490,46 @@ async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
     return [], "none", errors
 
 def _filter_tor_relevant(items, query):
-    """Filtro onion permisivo por coincidencia parcial en título/descripción."""
+    """Filtra ruido de Ahmia; ciberseguridad exige señales temáticas específicas."""
     normalized = unicodedata.normalize("NFKD", str(query or "").lower())
     normalized = "".join(c for c in normalized if not unicodedata.combining(c))
-    terms = [t for t in re.findall(r"[a-z0-9]{3,}", normalized)
-             if t not in SEARCH_STOPWORDS]
-    aliases = {
-        "seguridad": {"seguridad", "security", "cybersecurity", "infosec"},
-        "informatica": {"informatica", "information", "cyber", "security"},
-        "ciberseguridad": {"ciberseguridad", "cybersecurity", "infosec"},
+    query_terms = set(re.findall(r"[a-z0-9]{3,}", normalized))
+    security_query = bool(query_terms & {
+        "seguridad", "security", "informatica", "ciberseguridad",
+        "cybersecurity", "infosec", "information",
+    })
+    security_signals = {
+        "security", "seguridad", "cyber", "cybersecurity", "ciberseguridad",
+        "infosec", "informatica", "information", "computer", "computing",
+        "network", "networks", "software", "system", "systems",
+        "vulnerability", "vulnerabilities", "penetration", "pentest",
+        "malware", "phishing", "encryption", "cryptography",
+        "hackeo", "hacking", "forensics", "ciber",
     }
-    expanded = set()
-    for term in terms:
-        expanded.update(aliases.get(term, {term}))
+    strong_compounds = {"cybersecurity", "ciberseguridad", "infosec"}
     kept = []
     for item in items or []:
         title = str(item.get("title") or "")
         description = str(item.get("snippet") or item.get("description") or "")
         text = unicodedata.normalize("NFKD", (title + " " + description).lower())
         text = "".join(c for c in text if not unicodedata.combining(c))
-        hits = sorted(term for term in expanded if term in text)
-        if hits:
-            kept.append(item)
-            reason = "partial_title_or_description_match:" + ",".join(hits)
+        tokens = set(re.findall(r"[a-z0-9]{3,}", text))
+        hits = sorted(tokens & security_signals)
+        if security_query:
+            accepted = bool(tokens & strong_compounds) or len(hits) >= 2
+            reason = ("security_topic_match:" + ",".join(hits)) if accepted else (
+                "insufficient_security_context:" + ",".join(hits)
+            )
         else:
-            reason = "no_topic_match_in_title_or_description"
+            query_hits = sorted(token for token in query_terms if token in tokens)
+            accepted = bool(query_hits)
+            reason = ("query_topic_match:" + ",".join(query_hits)) if accepted else "no_query_topic_match"
+        if accepted:
+            kept.append(item)
         print(json.dumps({
             "event": "ahmia_relevance_filter",
             "url_host": (urlparse(str(item.get("url") or "")).hostname or "")[:120],
-            "accepted": bool(hits), "reason": reason,
+            "accepted": accepted, "reason": reason,
         }, ensure_ascii=False), flush=True)
     print(json.dumps({
         "event": "ahmia_relevance_summary", "query_exact": query,
@@ -637,12 +648,20 @@ async def buscar(query):
             "results": combined[:16],
             "tor_status": tor_result.get("status", "disabled"),
             "tor_error": tor_result.get("error"),
-            "tor_query_used": tor_result.get("query_used"),
+            "tor_query_used": tor_result.get("query_used") or tor_result.get("query_exact"),
+            "socks_status": tor_result.get("socks_status", "disabled" if tor_result.get("status") == "disabled" else "unknown"),
+            "tor_http_status": tor_result.get("http_status"),
+            "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
+            "onion_url_count": len(tor_rows),
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
         "tor_status": tor_result.get("status", "disabled"),
         "tor_error": tor_result.get("error"),
-        "tor_query_used": tor_result.get("query_used"),
+        "tor_query_used": tor_result.get("query_used") or tor_result.get("query_exact"),
+        "socks_status": tor_result.get("socks_status", "disabled" if tor_result.get("status") == "disabled" else "unknown"),
+        "tor_http_status": tor_result.get("http_status"),
+        "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
+        "onion_url_count": 0,
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }
