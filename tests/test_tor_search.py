@@ -87,7 +87,7 @@ def test_dual_search_keeps_normal_results_when_tor_fails(monkeypatch):
     monkeypatch.setattr(search_client, "buscar_tor", tor)
     monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
 
-    result = asyncio.run(search_client.buscar("test query"))
+    result = asyncio.run(search_client.buscar("test onion"))
     assert result["status"] == "ok"
     assert result["results"][0]["url"] == "https://example.org"
     assert result["tor_status"] == "unavailable"
