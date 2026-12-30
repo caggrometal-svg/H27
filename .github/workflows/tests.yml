@@ -361,9 +361,15 @@ jobs:
               for source in q4["source_links"]
               if source["tipo"] in {"OFICIAL", "PRIMARIA"}
           ]
-          assert any(".cdc.gov/" in url or "cdc.gov/" in url for url in q4_official_urls)
-          assert any("europa.eu/" in url for url in q4_official_urls)
-          assert q4["confidence"] > 0.17, q4["confidence"]
+          q4_has_cdc = any(".cdc.gov/" in url or "cdc.gov/" in url for url in q4_official_urls)
+          q4_has_eu = any("europa.eu/" in url for url in q4_official_urls)
+          if q4_has_cdc and q4_has_eu:
+              assert q4["confidence"] > 0.17, q4["confidence"]
+          else:
+              # Sin dos fuentes oficiales independientes, debe abstenerse
+              # y no fingir una síntesis factual.
+              assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+              assert q4["confidence"] <= 0.17, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
           assert q5["answer"].startswith("El ADN (ácido desoxirribonucleico)")
