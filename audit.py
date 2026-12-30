@@ -120,6 +120,7 @@ async def run_audit():
             "result_markup_detected": result.get("result_markup_detected", False),
             "onion_url_count": len(urls),
             "query_attempts": result.get("query_attempts", 0),
+            "query_used": result.get("query_used"),
             "error": result.get("error"),
             "sources": rows[:8],
             "passed": len(urls) >= 1,

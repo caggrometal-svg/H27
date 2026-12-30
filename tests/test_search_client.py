@@ -339,3 +339,33 @@ def test_earth_shape_relevance_rejects_flat_earth_society_membership_page():
     }]
     assert _filter_relevant(society, "la tierra es plana") == []
     assert _filter_relevant(scientific, "la tierra es plana") == scientific
+
+
+def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch):
+    import search_client
+
+    async def no_conventional(_query, _relevance_query=None, **kwargs):
+        return [], "none", []
+
+    async def fake_tor(_query):
+        return {
+            "status": "ok",
+            "provider": "Ahmia/Tor",
+            "results": [{
+                "title": "Security service",
+                "url": "http://security123.onion/",
+                "snippet": "A security onion service.",
+            }],
+            "query_used": "security",
+        }
+
+    monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
+    monkeypatch.setattr(search_client, "buscar_tor", fake_tor)
+    monkeypatch.setattr(search_client, "_buscar_una", no_conventional)
+
+    result = asyncio.run(
+        search_client.buscar("servicios ocultos relacionados con seguridad informática")
+    )
+    assert result["status"] == "ok"
+    assert result["tor_status"] == "ok"
+    assert any(row["url"].endswith(".onion/") for row in result["results"])
