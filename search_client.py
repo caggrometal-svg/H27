@@ -50,7 +50,9 @@ async def _observed(provider, operation):
         _provider_log(provider, started, rows, "ok")
         return rows
     except Exception as exc:
-        _provider_log(provider, started, [], "error", type(exc).__name__)
+        response = getattr(exc, "response", None)
+        extra = {"http_status": getattr(response, "status_code", None)} if response is not None else None
+        _provider_log(provider, started, [], "error", type(exc).__name__, extra=extra)
         raise
 
 
@@ -183,11 +185,25 @@ def _parse_mcp_response(response):
         raise RuntimeError("MCP devolvió una respuesta no interpretable")
 
 
+def _clawifi_raise_for_status(response, stage, started):
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        _provider_log(
+            "Clawifi", started, [], "http_error", type(exc).__name__,
+            extra={"stage": stage, "http_status": response.status_code},
+        )
+        raise
+
+
 async def _clawifi(query):
     """Cliente MCP Streamable HTTP: negociación, sesión y versión de protocolo."""
+    started = time.monotonic()
+    auth_key = os.getenv("CLAWIFI_API_KEY", "").strip()
+    auth_headers = {"Authorization": f"Bearer {auth_key}"} if auth_key else {}
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                  headers={"User-Agent": USER_AGENT}) as client:
-        base_headers = {"Accept": "application/json, text/event-stream"}
+        base_headers = {"Accept": "application/json, text/event-stream", **auth_headers}
         init = await client.post(URL, headers=base_headers, json={
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {
@@ -196,7 +212,7 @@ async def _clawifi(query):
                 "clientInfo": {"name": "H27", "version": "2.2"},
             },
         })
-        init.raise_for_status()
+        _clawifi_raise_for_status(init, "initialize", started)
         initialized = _parse_mcp_response(init)
         if initialized.get("error"):
             raise RuntimeError("falló la inicialización MCP")
@@ -212,13 +228,13 @@ async def _clawifi(query):
             "jsonrpc": "2.0", "method": "notifications/initialized", "params": {},
         })
         if notice.status_code not in (200, 202, 204):
-            notice.raise_for_status()
+            _clawifi_raise_for_status(notice, "initialized_notification", started)
 
         response = await client.post(URL, headers=headers, json={
             "jsonrpc": "2.0", "id": 2, "method": "tools/call",
             "params": {"name": "search_free", "arguments": {"query": query}},
         })
-        response.raise_for_status()
+        _clawifi_raise_for_status(response, "tools_call", started)
         payload = _parse_mcp_response(response)
         if payload.get("error"):
             raise RuntimeError("el buscador MCP rechazó la consulta")
@@ -232,14 +248,14 @@ async def _webrouter(query):
     def run():
         from web_router import WebRouter
         with WebRouter() as router:
-            response = router.search(query, max_results=8, timeout=10)
+            response = router.search(query, max_results=8, timeout=20)
             rows = getattr(response, "results", None) or []
             return _norm([{
                 "title": getattr(row, "title", ""),
                 "url": getattr(row, "url", ""),
                 "snippet": getattr(row, "description", ""),
             } for row in rows])
-    return await asyncio.wait_for(asyncio.to_thread(run), timeout=12)
+    return await asyncio.wait_for(asyncio.to_thread(run), timeout=22)
 
 
 class _DuckDuckGoParser(HTMLParser):
@@ -336,8 +352,8 @@ async def _public_fallback(query):
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                  headers={"User-Agent": USER_AGENT}) as client:
         tasks = [
-            asyncio.wait_for(_duckduckgo(query, client), timeout=12),
-            asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=12),
+            asyncio.wait_for(_duckduckgo(query, client), timeout=22),
+            asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=15),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
     combined, providers = [], []
