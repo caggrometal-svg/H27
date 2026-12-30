@@ -427,14 +427,19 @@ async def buscar(query):
         )) if tor_enabled() else None
     )
 
-    searches = [
-        query + " sitio oficial documentación fuente primaria",
-        query + " análisis independiente crítica experiencia usuarios",
-    ]
-    if re.search(r"\badn\b", query, re.I):
-        searches.append(query + " DNA ácido desoxirribonucleico genética")
-        searches.append("DNA deoxyribonucleic acid definition genetics")
-    outcomes = await asyncio.gather(*(_buscar_una(q, query) for q in searches),
+    relevance_query = query
+    if re.search(r"\b(adn|dna)\b", query, re.I):
+        relevance_query = query + " ácido desoxirribonucleico DNA genética"
+        searches = [
+            "ADN ácido desoxirribonucleico definición genética site:genome.gov",
+            "DNA deoxyribonucleic acid definition genetics",
+        ]
+    else:
+        searches = [
+            query + " sitio oficial documentación fuente primaria",
+            query + " análisis independiente crítica experiencia usuarios",
+        ]
+    outcomes = await asyncio.gather(*(_buscar_una(q, relevance_query) for q in searches),
                                     return_exceptions=True)
     combined, seen, providers, errors = [], set(), [], []
     for outcome in outcomes:
