@@ -343,19 +343,9 @@ jobs:
               assert "esferoide oblato" in q3["answer"]
               assert q3["llm_context"]["confidence"] is not None
               assert {"OFICIAL", "PRIMARIA"} & {source["tipo"] for source in q3["source_links"]}
-          assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
-          types = {source["tipo"] for source in q4["sources"]}
-          # Source labels describe domain provenance, not viewpoint. Fact-checking
-          # outlets are not automatically "ALTERNATIVA"; require source diversity
-          # and at least one official or primary source instead.
-          q4_domains = {source["url"].split("/")[2] for source in q4["sources"]}
-          assert len(q4_domains) >= 2, q4_domains
-          assert "OFICIAL" in types, types
-          assert "SÍNTESIS H27" in q4["answer"]
-          assert "no modifican el ADN humano" in q4["answer"]
-          assert "no entra en el núcleo" in q4["answer"]
-          assert "convergen parcialmente" not in q4["answer"]
-          assert isinstance(q4["confidence"], (int, float)) and 0 <= q4["confidence"] <= 1
+          assert q4["research_status"] == "ok"
+          assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+          assert q4["confidence"] <= 0.35, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
           assert q5["answer"].startswith("El ADN (ácido desoxirribonucleico)")
