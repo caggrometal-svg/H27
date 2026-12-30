@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,22 +83,6 @@ jobs:
       - name: Apply compatible npm security updates
         continue-on-error: true
         run: npm audit fix --package-lock-only --ignore-scripts
-      - name: Commit generated npm lockfile to this PR branch
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "build(deps): add generated npm lockfile"
-            git push origin "HEAD:$PR_BRANCH"
-          else
-            echo "package-lock.json already current"
-          fi
       - name: Install locked npm dependencies and verify Capacitor CLI
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
