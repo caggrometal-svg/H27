@@ -14,6 +14,43 @@ USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
 TOR_SEARCH_BUDGET_SECONDS = 8.0
 
+SEARCH_STOPWORDS = set("""
+a al algo algunas algunos ante antes como con contra cual cuando de del desde donde
+dos el ella ellas ellos en entre era eres es esa esas ese esta estaba estado estas este
+esto fue fueron ha habia han hasta hay la las le les lo los mas me mi mis mucha muchas
+mucho muchos muy nada ni no nos o os otra otras otro otros para pero poca poco por
+porque que quien se sea ser si sin sobre su sus te tiene tienen toda todas todo todos
+tu tus un una unas uno unos y ya busca buscar buscame buscame dame muestra muestrame
+consulta consultar investiga investigar revisa revisar fuentes fuente verificables
+verificable informacion información evidencia documental enlaces referencias referencias
+sitio sitios oficial oficiales documentacion documentación primaria analisis análisis
+independiente critica crítica experiencia usuarios resultado resultados
+""".split())
+
+
+def _query_terms(query):
+    value = unicodedata.normalize("NFKD", str(query or "").lower())
+    value = "".join(char for char in value if not unicodedata.combining(char))
+    tokens = re.findall(r"[a-z0-9]{3,}", value)
+    return [token for token in tokens if token not in SEARCH_STOPWORDS]
+
+
+def _filter_relevant(items, query):
+    """Evita aceptar resultados sin relación textual con los términos de la consulta."""
+    terms = _query_terms(query)
+    if not terms:
+        return list(items or [])
+    relevant = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        haystack = " ".join(str(item.get(key) or "") for key in ("title", "snippet", "url", "description"))
+        haystack = unicodedata.normalize("NFKD", haystack.lower())
+        haystack = "".join(char for char in haystack if not unicodedata.combining(char))
+        if any(term in haystack for term in terms):
+            relevant.append(item)
+    return relevant
+
 
 def _items(value):
     """Extrae resultados de respuestas JSON, MCP structuredContent y bloques text."""
@@ -222,13 +259,15 @@ async def _public_fallback(query):
     return _norm(combined), "+".join(providers) or "none"
 
 
-async def _buscar_una(query):
+async def _buscar_una(query, relevance_query=None):
+    relevance_query = relevance_query or query
     errors = []
     try:
         results = await asyncio.wait_for(_clawifi(query), timeout=14)
+        results = _filter_relevant(results, relevance_query)
         if results:
             return results, "Clawifi", errors
-        errors.append("Clawifi: respuesta vacía")
+        errors.append("Clawifi: sin resultados pertinentes")
     except Exception as exc:
         errors.append("Clawifi: " + type(exc).__name__)
 
@@ -238,12 +277,15 @@ async def _buscar_una(query):
         return_exceptions=True,
     )
     webrouter_result, public_result = fallbacks
+    if not isinstance(webrouter_result, Exception):
+        webrouter_result = _filter_relevant(webrouter_result, relevance_query)
     if not isinstance(webrouter_result, Exception) and webrouter_result:
         return webrouter_result, "WebRouter", errors
     if isinstance(webrouter_result, Exception):
         errors.append("WebRouter: " + type(webrouter_result).__name__)
     if not isinstance(public_result, Exception):
         rows, provider = public_result
+        rows = _filter_relevant(rows, relevance_query)
         if rows:
             return rows, provider, errors
     else:
@@ -261,7 +303,7 @@ async def buscar(query):
         query + " sitio oficial documentación fuente primaria",
         query + " análisis independiente crítica experiencia usuarios",
     )
-    outcomes = await asyncio.gather(*(_buscar_una(q) for q in searches),
+    outcomes = await asyncio.gather(*(_buscar_una(q, query) for q in searches),
                                     return_exceptions=True)
     combined, seen, providers, errors = [], set(), [], []
     for outcome in outcomes:
@@ -301,7 +343,7 @@ async def buscar(query):
         tor_result = {
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
-    for row in tor_result.get("results", []):
+    for row in _filter_relevant(tor_result.get("results", []), query):
         key = row["url"].rstrip("/").lower()
         if key not in seen:
             seen.add(key)
