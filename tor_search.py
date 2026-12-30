@@ -5,7 +5,7 @@ No descarga ni ejecuta contenido de los sitios encontrados.
 """
 import os
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 
@@ -40,7 +40,6 @@ def _onion_target(raw_url):
         parsed = urlparse(raw_url)
     except ValueError:
         return ""
-    # Ahmia puede envolver el destino en un parámetro redirect_url.
     if parsed.query:
         redirect = parse_qs(parsed.query).get("redirect_url", [""])[0]
         if redirect:
@@ -55,20 +54,25 @@ def _onion_target(raw_url):
 
 
 class _AhmiaParser(HTMLParser):
-    """Parser tolerante para las filas <li class="result"> de Ahmia."""
+    """Parser para los resultados y el token oculto del formulario de Ahmia."""
 
     def __init__(self):
         super().__init__()
         self.rows = []
+        self.token_name = ""
+        self.token_value = ""
         self._inside_result = False
         self._inside_anchor = False
-        self._anchor_depth = 0
         self._current = None
         self._capture_snippet = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
+        if tag == "input" and attrs.get("type", "").lower() == "hidden":
+            if attrs.get("name") and attrs.get("value"):
+                self.token_name = attrs["name"]
+                self.token_value = attrs["value"]
         if tag == "li" and "result" in classes:
             self._inside_result = True
             self._current = {"title": "", "url": "", "snippet": ""}
@@ -77,14 +81,12 @@ class _AhmiaParser(HTMLParser):
             if href:
                 self._current["url"] = href
                 self._inside_anchor = True
-                self._anchor_depth = 1
         elif self._inside_result and tag == "p":
             self._capture_snippet = True
 
     def handle_endtag(self, tag):
         if self._inside_anchor and tag == "a":
             self._inside_anchor = False
-            self._anchor_depth = 0
         if self._inside_result and tag == "li":
             if self._current and self._current.get("url"):
                 self.rows.append(self._current)
@@ -144,11 +146,21 @@ async def buscar_tor(query):
             follow_redirects=True,
             headers={"User-Agent": USER_AGENT},
         ) as client:
+            landing = await client.get(base + "/")
+            landing.raise_for_status()
+            token_parser = _AhmiaParser()
+            token_parser.feed(landing.text)
+            if not token_parser.token_name or not token_parser.token_value:
+                return {
+                    "status": "unavailable", "provider": "Ahmia/Tor",
+                    "results": [], "error": "search_token_unavailable",
+                }
             response = await client.get(
                 base + "/search/",
-                params={"q": query},
+                params={"q": query, token_parser.token_name: token_parser.token_value},
             )
             response.raise_for_status()
+
         parser = _AhmiaParser()
         parser.feed(response.text)
         results = _normalise_onion_results(parser.rows)
@@ -158,7 +170,6 @@ async def buscar_tor(query):
             "results": results,
         }
     except Exception as exc:
-        # No incluir URL, consulta ni detalles de red en respuestas públicas.
         return {
             "status": "unavailable",
             "provider": "Ahmia/Tor",
