@@ -163,3 +163,24 @@ def test_onion_reader_extracts_page_text_through_injected_tor_transport():
     assert result["page_title"] == "Onion research"
     assert "Archived documents describe the original event" in result["page_text"]
     assert "malicious_js" not in result["page_text"]
+
+
+def test_onion_reader_extracts_json_data_as_text():
+    async def handler(request):
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            content=b'{"dataset":"geodesy","measurement":"sample","value":42}',
+            request=request,
+        )
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await page_reader.read_onion_page(
+                "http://hiddenservice123.onion/data.json", client=client
+            )
+
+    result = asyncio.run(run())
+    assert result["page_status"] == "tor_read"
+    assert '"dataset":"geodesy"' in result["page_text"]
+    assert '"value":42' in result["page_text"]
