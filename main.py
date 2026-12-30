@@ -378,6 +378,18 @@ async def chat(request: ChatRequest):
                     "request_id": request_id,
                     "error_type": type(exc).__name__,
                 }), flush=True)
+        page_statuses = [str(item.get("page_status") or "not_read")
+                         for item in resultado.get("results", [])]
+        print(json.dumps({
+            "event": "page_read_summary",
+            "request_id": request_id,
+            "public_pages_read": page_statuses.count("read"),
+            "onion_pages_read": page_statuses.count("tor_read"),
+            "page_errors": sum(value in {"error", "tor_error"} for value in page_statuses),
+            "pages_not_read": page_statuses.count("not_read"),
+            "indexed_onion_urls": int(resultado.get("tor_indexed_url_count", 0) or 0),
+            "filtered_onion_urls": int(resultado.get("tor_rejected_url_count", 0) or 0),
+        }), flush=True)
         for item in resultado.get("results", []):
             title = item.get("page_title") or item.get("title") or "Fuente sin título"
             index_snippet = str(item.get("snippet") or "")[:1800]
