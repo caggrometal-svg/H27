@@ -349,11 +349,15 @@ async def chat(request: ChatRequest):
                 }), flush=True)
         for item in resultado.get("results", []):
             title = item.get("page_title") or item.get("title") or "Fuente sin título"
-            snippet = item.get("page_text") or item.get("snippet") or ""
+            index_snippet = str(item.get("snippet") or "")[:1800]
+            page_text = str(item.get("page_text") or "")[:6000]
+            snippet = page_text or index_snippet
             fuente = clasificar_url(item["url"])
             fuente.update({
                 "title": title,
                 "snippet": snippet[:6000],
+                "index_snippet": index_snippet,
+                "page_text": page_text,
                 "page_status": item.get("page_status", "not_read"),
                 "page_url": item.get("page_url"),
             })
@@ -427,6 +431,7 @@ async def chat(request: ChatRequest):
         {"title": str(x.get("title") or "Fuente")[:300],
          "url": str(x.get("url") or "")[:2000],
          "snippet": str(x.get("snippet") or "")[:1800],
+         "index_snippet": str(x.get("index_snippet") or "")[:1000],
          "page_status": str(x.get("page_status") or "not_read"),
          "tipo": str(x.get("tipo") or "DESCONOCIDA"),
          "peso": x.get("peso")}
@@ -448,6 +453,8 @@ async def chat(request: ChatRequest):
                 "title": str(source.get("title") or "Fuente onion")[:300],
                 "url": url,
                 "snippet": str(source.get("snippet") or "")[:1800],
+                "index_snippet": str(source.get("index_snippet") or "")[:1000],
+                "page_status": str(source.get("page_status") or "not_read"),
                 "tipo": str(source.get("tipo") or "DESCONOCIDA"),
                 "peso": source.get("peso"),
             })
