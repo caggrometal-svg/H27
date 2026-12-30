@@ -13,6 +13,9 @@ function syncViewport(){const vv=window.visualViewport;if(vv){document.documentE
 syncViewport();window.addEventListener("resize",syncViewport,{passive:true});if(window.visualViewport){window.visualViewport.addEventListener("resize",syncViewport,{passive:true});window.visualViewport.addEventListener("scroll",syncViewport,{passive:true});}
 let history=[];try{history=JSON.parse(localStorage.getItem("h27_history")||"[]");}catch(_){}
 let serverLlmReady=false;
+let healthInFlight=false;
+let healthRetryTimer=null;
+let healthRetryDelay=5000;
 const AI_NAME_KEY="h27_ai_name";
 let aiName=(localStorage.getItem(AI_NAME_KEY)||"H27").trim().slice(0,32)||"H27";
 const nameDialog=$("name-dialog"),nameInput=$("ai-name"),nameForm=$("name-form");
@@ -32,8 +35,25 @@ function append(role,content,sources=[],confidence=null,metadata=null){
  conversation.append(card);conversation.scrollTo({top:conversation.scrollHeight,behavior:"smooth"});
 }
 async function health(){
- try{const r=await fetch(apiUrl("/health"),{cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();serverLlmReady=data.server_llm_ready===true;status(getGroqKey()||serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar","active");return true;}
- catch(_){status("Reconectando servidor…","error");return false;}
+ if(healthInFlight)return false;
+ healthInFlight=true;
+ try{
+  const r=await fetch(apiUrl("/health"),{cache:"no-store",signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error("HTTP "+r.status);
+  const data=await r.json();
+  serverLlmReady=data.server_llm_ready===true;
+  if(healthRetryTimer){clearTimeout(healthRetryTimer);healthRetryTimer=null;}
+  healthRetryDelay=5000;
+  status(getGroqKey()||serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar","active");
+  return true;
+ }catch(_){
+  status("Reconectando servidor…","error");
+  if(!healthRetryTimer){
+   healthRetryTimer=setTimeout(()=>{healthRetryTimer=null;health();},healthRetryDelay);
+   healthRetryDelay=Math.min(healthRetryDelay*2,60000);
+  }
+  return false;
+ }finally{healthInFlight=false;}
 }
 const llmDialog=$("llm-dialog"),groqInput=$("groq-key"),llmStatus=$("llm-status");
 function setLlmStatus(message,kind=""){llmStatus.textContent=message;llmStatus.className="test-status"+(kind?" "+kind:"");}
