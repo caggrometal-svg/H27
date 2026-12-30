@@ -218,24 +218,34 @@ def _clawifi_raise_for_status(response, stage, started, auth_header_sent=False):
         raise
 
 
+def _clawifi_headers(auth_key):
+    """Construye cabeceras MCP sin registrar ni exponer el secreto."""
+    key = str(auth_key or "").strip()
+    if not key:
+        return {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json, text/event-stream",
+        }
+    return {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/event-stream",
+        "Authorization": f"Bearer {key}",
+    }
+
+
 async def _clawifi(query):
     """Cliente MCP Streamable HTTP: negociación, sesión y versión de protocolo."""
     started = time.monotonic()
     auth_key = os.getenv("CLAWIFI_API_KEY", "").strip()
-    if not auth_key:
+    headers = _clawifi_headers(auth_key)
+    auth_header_sent = bool(headers.get("Authorization"))
+    if not auth_header_sent:
         _provider_log("Clawifi", started, [], "configuration_error",
                       "MissingConfiguration", extra={
                           "error": "CLAWIFI_API_KEY no definida",
                           "authorization_header_sent": False,
                       })
         raise RuntimeError("CLAWIFI_API_KEY no definida")
-    # Una única fuente de cabeceras para initialize, notification y tools/call.
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/event-stream",
-        "Authorization": f"Bearer {auth_key}",
-    }
-    auth_header_sent = "Authorization" in headers
     _provider_log("Clawifi", started, [], "request_start",
                   extra={"authorization_header_sent": auth_header_sent})
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
@@ -323,58 +333,45 @@ class _DuckDuckGoParser(HTMLParser):
 
 
 async def _duckduckgo(query, client):
-    endpoints = (
-        "https://html.duckduckgo.com/html/",
-        "https://lite.duckduckgo.com/lite/",
-    )
-    for attempt in range(3):
-        started = time.monotonic()
-        url = endpoints[min(attempt, len(endpoints) - 1)]
-        try:
-            response = await client.get(
-                url,
-                params={"q": query},
-                timeout=httpx.Timeout(8.0, connect=2.5),
-                headers={"User-Agent": USER_AGENT},
-            )
-            if response.status_code == 202:
-                _provider_log(
-                    "DuckDuckGo", started, [], "retry_202",
-                    extra={"http_status": response.status_code, "attempt": attempt + 1,
-                           "endpoint": url},
-                )
-                if attempt == 2:
-                    raise httpx.HTTPStatusError(
-                        "DuckDuckGo returned HTTP 202 after three attempts",
-                        request=response.request, response=response,
-                    )
-                await asyncio.sleep(0.5 * (2 ** attempt))
-                continue
-            response.raise_for_status()
-            parser = _DuckDuckGoParser()
-            parser.feed(response.text)
-            rows = _norm(parser.results)
+    """Una única tentativa breve: DuckDuckGo no debe bloquear el fallback."""
+    started = time.monotonic()
+    url = "https://html.duckduckgo.com/html/"
+    try:
+        response = await client.get(
+            url,
+            params={"q": query},
+            timeout=httpx.Timeout(3.5, connect=1.2),
+            headers={"User-Agent": USER_AGENT},
+        )
+        if response.status_code == 202:
             _provider_log(
-                "DuckDuckGo", started, rows, "ok",
-                extra={"http_status": response.status_code, "attempt": attempt + 1,
+                "DuckDuckGo", started, [], "rejected_202",
+                extra={"http_status": response.status_code, "attempt": 1,
                        "endpoint": url},
             )
-            return rows
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            _provider_log(
-                "DuckDuckGo", started, [], "retry_error", type(exc).__name__,
-                extra={"attempt": attempt + 1, "endpoint": url},
-            )
-            if attempt == 2:
-                raise
-            await asyncio.sleep(0.5 * (2 ** attempt))
-        except Exception as exc:
-            _provider_log(
-                "DuckDuckGo", started, [], "error", type(exc).__name__,
-                extra={"attempt": attempt + 1, "endpoint": url},
-            )
-            raise
-    return []
+            return []
+        response.raise_for_status()
+        parser = _DuckDuckGoParser()
+        parser.feed(response.text)
+        rows = _norm(parser.results)
+        _provider_log(
+            "DuckDuckGo", started, rows, "ok",
+            extra={"http_status": response.status_code, "attempt": 1,
+                   "endpoint": url},
+        )
+        return rows
+    except (httpx.TimeoutException, httpx.TransportError) as exc:
+        _provider_log(
+            "DuckDuckGo", started, [], "failed_fast", type(exc).__name__,
+            extra={"attempt": 1, "endpoint": url},
+        )
+        return []
+    except Exception as exc:
+        _provider_log(
+            "DuckDuckGo", started, [], "error", type(exc).__name__,
+            extra={"attempt": 1, "endpoint": url},
+        )
+        return []
 
 
 async def _bing_rss(query, client):
@@ -417,7 +414,7 @@ async def _public_fallback(query):
         ) as bing_client,
     ):
         tasks = [
-            asyncio.wait_for(_duckduckgo(query, ddg_client), timeout=10),
+            asyncio.wait_for(_duckduckgo(query, ddg_client), timeout=4),
             asyncio.wait_for(
                 _observed("Bing RSS", _bing_rss(query, bing_client)), timeout=15
             ),
