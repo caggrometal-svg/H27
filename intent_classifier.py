@@ -13,12 +13,12 @@ _META_PATTERNS = {
     "IDENTIDAD": (
         r"^(?:quien eres(?: tu)?|que eres(?: tu)?|que es h27|quien es h27|"
         r"presentate|identificate|como te llamas|cual es tu nombre|"
-        r"como te puedo llamar|tu nombre|nombre tienes|que nombre tienes|eres h27|who are you|what are you|"
-        r"what is your name|whats your name|introduce yourself|identify yourself)$",
+        r"como te puedo llamar|tu nombre|nombre tienes|que nombre tienes|eres h27|eres una ia|eres humano|eres real|eres un robot|que modelo eres|quien te creo|quien desarrollo h27|who are you|what are you|"
+        r"what is your name|whats your name|what s your name|introduce yourself|identify yourself)$",
     ),
     "CAPACIDADES": (
         r"^(?:que haces|para que sirves|como funcionas|que puedes hacer|"
-        r"que sabes hacer|que eres capaz de hacer|cuales son tus capacidades|"
+        r"que sabes hacer|que eres capaz de hacer|cual es tu funcion|cual es tu proposito|cuales son tus capacidades|"
         r"que capacidades tienes|tus capacidades|cuales son tus cualidades|"
         r"que cualidades tienes|tus cualidades|que habilidades tienes|"
         r"tus habilidades|tus fortalezas|en que eres bueno|"
@@ -27,7 +27,7 @@ _META_PATTERNS = {
     "LIMITES": (
         r"^(?:cuales son tus limitaciones|que limitaciones tienes|"
         r"tus limitaciones|que no puedes hacer|que no sabes hacer|"
-        r"cuales son tus limites|cuales son tus limitaciones|"
+        r"cuales son tus limites|cuales son tus limitaciones|tienes conciencia|tienes memoria|"
         r"what are your limitations)$",
     ),
     "CONEXION": (
