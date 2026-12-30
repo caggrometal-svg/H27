@@ -1,6 +1,8 @@
 """Búsqueda web dual: Internet convencional + índice onion opcional por Tor."""
 import asyncio
 import json
+import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -343,12 +345,13 @@ async def buscar(query):
         tor_result = {
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
-    for row in _filter_relevant(tor_result.get("results", []), query):
+    tor_rows = _filter_relevant(tor_result.get("results", []), query)
+    for row in tor_rows:
         key = row["url"].rstrip("/").lower()
         if key not in seen:
             seen.add(key)
             combined.append(row)
-    if tor_result.get("status") == "ok":
+    if tor_rows and tor_result.get("status") == "ok":
         providers.append("Ahmia/Tor")
 
     if combined:
