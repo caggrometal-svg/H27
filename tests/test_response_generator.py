@@ -73,3 +73,22 @@ def test_official_earth_shape_claim_becomes_clear_spanish_answer():
     )
     assert answer.startswith("La Tierra no es plana:")
     assert "esferoide oblato" in answer
+
+
+def test_noaa_earth_shape_snippet_is_synthesized_not_echoed():
+    from response_generator import generar_respuesta
+
+    url = "https://geodesy.noaa.gov/research/geopotential-datums/geopotential-surface.shtml"
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": url, "tipo": "OFICIAL", "title": "The Geopotential Surface"}],
+        [{
+            "texto": "The Earth's shape can be described in simple mathematical form as an ellipsoid, or an oblate spheroid.",
+            "fuente": url,
+        }],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer.startswith("La Tierra no es plana:")
