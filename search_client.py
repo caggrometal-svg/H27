@@ -1,11 +1,13 @@
-"""Búsqueda web resiliente: MCP primario, WebRouter y buscadores públicos sin API key."""
+"""Búsqueda web dual: Internet convencional + índice onion opcional por Tor."""
 import asyncio
 import json
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import urlparse
 
 import httpx
+
+from tor_search import buscar_tor, tor_enabled
 
 URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
@@ -278,10 +280,26 @@ async def buscar(query):
             if len(combined) >= 12:
                 break
 
+    tor_result = await buscar_tor(query) if tor_enabled() else {
+        "status": "disabled", "provider": "Tor/Ahmia", "results": []
+    }
+    for row in tor_result.get("results", []):
+        key = row["url"].rstrip("/").lower()
+        if key not in seen:
+            seen.add(key)
+            combined.append(row)
+    if tor_result.get("status") == "ok":
+        providers.append("Ahmia/Tor")
+
     if combined:
-        return {"status": "ok", "provider": "+".join(providers),
-                "results": combined[:12]}
+        return {
+            "status": "ok",
+            "provider": "+".join(dict.fromkeys(providers)) or "none",
+            "results": combined[:16],
+            "tor_status": tor_result.get("status", "disabled"),
+        }
     return {
         "status": "unavailable", "provider": "none", "results": [],
+        "tor_status": tor_result.get("status", "disabled"),
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }
