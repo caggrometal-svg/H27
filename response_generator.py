@@ -128,7 +128,7 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     if _fuente_no_confiable(fuente) or _fuente_no_confiable({"url": url}):
         return False
     texto = _tokens_contenido(claim.get("texto", ""))
-    if len(texto) < 4:
+    if len(texto) < 2:
         return False
     dominio_actual = _dominio_independiente(url)
     dominios = {dominio_actual} if dominio_actual else set()
@@ -201,7 +201,7 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
         claims_by_url.setdefault(str(claim.get("fuente") or ""), set()).update(
             _tokens_contenido(claim.get("texto") or "")
         )
-    for source in (cdc, europa):
+    for source in corroborating_sources.values():
         source_url = str(source.get("url") or "")
         tokens = claims_by_url.get(source_url, set())
         if not (
