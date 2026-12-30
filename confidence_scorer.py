@@ -45,9 +45,11 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
     for fuente in fuentes:
         url = str(fuente.get("url", ""))
         tipo = str(fuente.get("tipo", "DESCONOCIDA"))
-        contenido_claims = " ".join(claims_por_fuente.get(url, []))
-        # Una fuente no cuenta como acuerdo si no aporta una afirmación extraída.
-        j = _jaccard(principal, contenido_claims) if contenido_claims else 0.0
+        contenido_claims = claims_por_fuente.get(url, [])
+        # Una fuente puede aportar varias afirmaciones distintas. Medirlas
+        # concatenadas diluye la coincidencia; se toma la mejor afirmación
+        # individual de esa fuente, sin cambiar el umbral de alineación.
+        j = max((_jaccard(principal, claim) for claim in contenido_claims), default=0.0)
         aligned = bool(contenido_claims and j > UMBRAL_ALINEACION)
         domain = (urlparse(url).hostname or "").lower()
         if aligned:

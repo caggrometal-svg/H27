@@ -36,3 +36,22 @@ def test_claim_extractor_discards_pdf_table_of_contents_noise():
     )
     claims = extraer_claims(snippet, {"url": "https://example.org/security.pdf"})
     assert claims == []
+
+
+def test_claim_extractor_captures_vaccine_and_dna_in_separate_sentences():
+    snippet = (
+        "Ninguna vacuna modifica el ADN humano ni interactúa con él. "
+        "El ADN se almacena en el núcleo de nuestras células. "
+        "Algunas vacunas COVID-19 utilizan ARNm, pero no interactúan con "
+        "nuestro ADN de ninguna manera, ya que el ARNm no entra en el núcleo."
+    )
+    claims = extraer_claims(
+        snippet,
+        {"url": "https://vaccination-info.europa.eu/es/preguntas-y-respuestas"},
+    )
+    import re
+    assert any(
+        re.search(r"\badn\b", claim["texto"].lower())
+        and re.search(r"\barnm\b", claim["texto"].lower())
+        for claim in claims
+    )

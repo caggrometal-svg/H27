@@ -185,15 +185,15 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     # Cada dominio oficial debe aportar una afirmación extraída relacionada.
     claims_by_url = {}
     for claim in claims or []:
-        claims_by_url.setdefault(str(claim.get("fuente") or ""), []).append(
+        claims_by_url.setdefault(str(claim.get("fuente") or ""), set()).update(
             _tokens_contenido(claim.get("texto") or "")
         )
     for source in (cdc, europa):
         source_url = str(source.get("url") or "")
-        if not any(
+        tokens = claims_by_url.get(source_url, set())
+        if not (
             ({"adn", "dna"} & tokens)
             and ({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & tokens)
-            for tokens in claims_by_url.get(source_url, [])
         ):
             return None
     return (
