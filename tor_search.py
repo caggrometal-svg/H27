@@ -63,12 +63,12 @@ async def _probe_socks(proxy):
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(host, port), timeout=1.5
         )
-        writer.write(b"\\x05\\x01\\x00")
+        writer.write(b"\x05\x01\x00")
         await writer.drain()
         greeting = await asyncio.wait_for(reader.readexactly(2), timeout=1.5)
         writer.close()
         await writer.wait_closed()
-        return "active" if greeting == b"\\x05\\x00" else "invalid_socks_handshake"
+        return "active" if greeting == b"\x05\x00" else "invalid_socks_handshake"
     except Exception:
         return "unreachable"
 
