@@ -28,7 +28,7 @@ def reset_request_id(token):
     REQUEST_ID.reset(token)
 
 
-def _provider_log(provider, started, results=None, status="ok", error_type=None):
+def _provider_log(provider, started, results=None, status="ok", error_type=None, extra=None):
     record = {
         "event": "search_provider_result",
         "request_id": REQUEST_ID.get(),
@@ -38,6 +38,8 @@ def _provider_log(provider, started, results=None, status="ok", error_type=None)
         "status": status,
         "error_type": error_type,
     }
+    if extra:
+        record.update(extra)
     print(json.dumps(record, ensure_ascii=False), flush=True)
 
 
@@ -278,16 +280,21 @@ async def _duckduckgo(query, client):
                 headers={"User-Agent": USER_AGENT},
             )
             if response.status_code == 202:
-                _provider_log("DuckDuckGo", started, [], "retry_202")
+                _provider_log("DuckDuckGo", started, [], "retry_202",
+                               extra={"http_status": response.status_code, "attempt": attempt + 1})
                 if attempt == 2:
-                    response.raise_for_status()
+                    raise httpx.HTTPStatusError(
+                        "DuckDuckGo returned HTTP 202 after three attempts",
+                        request=response.request, response=response,
+                    )
                 await asyncio.sleep(0.5 * (2 ** attempt))
                 continue
             response.raise_for_status()
             parser = _DuckDuckGoParser()
             parser.feed(response.text)
             rows = _norm(parser.results)
-            _provider_log("DuckDuckGo", started, rows, "ok")
+            _provider_log("DuckDuckGo", started, rows, "ok",
+                           extra={"http_status": response.status_code, "attempt": attempt + 1})
             return rows
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             _provider_log("DuckDuckGo", started, [], "retry_error", type(exc).__name__)
@@ -301,6 +308,7 @@ async def _duckduckgo(query, client):
 
 
 async def _bing_rss(query, client):
+    started = time.monotonic()
     response = await client.get(
         "https://www.bing.com/search",
         params={"format": "rss", "q": query},
@@ -315,7 +323,12 @@ async def _bing_rss(query, client):
             "url": node.findtext("link", default=""),
             "snippet": node.findtext("description", default=""),
         })
-    return _norm(rows)
+    results = _norm(rows)
+    _provider_log("Bing RSS", started, results, "ok",
+                  extra={"http_status": response.status_code,
+                         "redirect_count": len(response.history),
+                         "final_url": str(response.url)})
+    return results
 
 
 async def _public_fallback(query):
