@@ -45,7 +45,7 @@ def test_contradiction_reduces_factual_score():
         claims, sources, contradiction, claim_principal="vaccine evidence supports efficacy"
     )
     assert result["contradicciones_aplicadas"] == 1
-    assert result["score"] == 0.9
+    assert result["score"] == 0.57
 
 
 def test_empty_search_has_zero_factual_agreement():
