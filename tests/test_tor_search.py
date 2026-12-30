@@ -169,3 +169,50 @@ def test_tor_timeout_does_not_break_conventional_results(monkeypatch):
     assert result["status"] == "ok"
     assert result["results"][0]["url"] == "https://example.org"
     assert result["tor_status"] == "unavailable"
+
+
+def test_ahmia_search_reports_http_token_markup_and_onion_count(monkeypatch, capsys):
+    import asyncio
+    import tor_search
+
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, params=None):
+            if not url.endswith("/search/"):
+                return FakeResponse(
+                    '<form id="searchForm"><input type="hidden" name="csrf" value="abc"></form>'
+                )
+            return FakeResponse(
+                '<ul><li class="result"><h4><a href="http://abc123.onion/">'
+                'Security test service</a></h4><p>Security information.</p></li></ul>'
+            )
+
+    monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: FakeClient())
+    result = asyncio.run(tor_search.buscar_tor("servicios de seguridad"))
+    assert result["status"] == "ok"
+    assert result["http_status"] == 200
+    assert result["form_token_detected"] is True
+    assert result["result_markup_detected"] is True
+    assert result["onion_url_count"] == 1
+    assert result["results"][0]["url"] == "http://abc123.onion/"
+
+    logged = capsys.readouterr().out
+    assert '"event": "ahmia_search"' in logged
+    assert '"http_status": 200' in logged
+    assert '"onion_url_count": 1' in logged

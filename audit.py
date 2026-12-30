@@ -108,11 +108,58 @@ async def run_audit():
         rows = result.get("results", [])
         urls = [row.get("url", "") for row in rows
                 if tor_search._onion_target(row.get("url"))]
-        return {"tor_status": result.get("status"), "error": result.get("error"),
-                "onion_url_count": len(urls), "sources": rows[:8],
-                "passed": len(urls) >= 1}
+        return {
+            "tor_status": result.get("status"),
+            "http_status": result.get("http_status"),
+            "form_token_detected": result.get("form_token_detected", False),
+            "result_markup_detected": result.get("result_markup_detected", False),
+            "onion_url_count": len(urls),
+            "error": result.get("error"),
+            "sources": rows[:8],
+            "passed": len(urls) >= 1,
+        }
 
     checks.append(await check("ahmia", ahmia))
+
+    async def rate_limit_store():
+        import main
+        await main.redis_client.ping()
+        return {"provider": "Render Key Value", "passed": True}
+
+    checks.append(await check("rate_limit_store", rate_limit_store))
+
+
+    async def rate_limit_51():
+        import uuid
+        import main
+        test_ip = "2001:db8::" + uuid.uuid4().hex
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://h27.internal"
+        ) as client:
+            statuses = []
+            for _ in range(50):
+                response = await client.post(
+                    "/chat",
+                    headers={"X-Forwarded-For": test_ip},
+                    json={"message": "hola"},
+                )
+                statuses.append(response.status_code)
+                if response.status_code != 200:
+                    break
+            final = await client.post(
+                "/chat",
+                headers={"X-Forwarded-For": test_ip},
+                json={"message": "hola"},
+            )
+        return {
+            "first_50_statuses": statuses,
+            "request_51_status": final.status_code,
+            "passed": len(statuses) == 50 and all(code == 200 for code in statuses)
+                      and final.status_code == 429,
+        }
+
+    checks.append(await check("rate_limit_51", rate_limit_51))
     passed = sum(1 for item in checks if item.get("passed") is True)
     return {
         "audit": "H27",
