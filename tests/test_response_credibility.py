@@ -108,3 +108,46 @@ def test_source_request_uses_previous_topic_from_history():
     )
     assert "CONTRASTE DE FUENTES" in answer
     assert "Fotosíntesis" in answer
+
+
+def test_unaligned_official_source_is_not_synthesized_as_convergent_evidence():
+    question = "la vacuna mRNA modifica el ADN humano, dame fuentes"
+    sources = [
+        {"url": "https://example.gov/vaccine", "title": "Vacuna mRNA",
+         "snippet": "Información oficial del producto", "tipo": "OFICIAL", "peso": 1.0},
+        {"url": "https://example.org/factcheck", "title": "Vacuna y ADN",
+         "snippet": "La vacuna no altera el ADN", "tipo": "MEDIATICA", "peso": 0.8},
+    ]
+    claims = [{
+        "texto": "Vacuna contra la COVID-19 de Moderna (mRNA-1273).",
+        "fuente": "https://example.gov/vaccine",
+    }]
+    confidence = {
+        "level": "BAJA",
+        "breakdown": [
+            {"fuente": "https://example.gov/vaccine", "aplica": False},
+            {"fuente": "https://example.org/factcheck", "aplica": False},
+        ],
+    }
+    answer = response_generator.generar_respuesta(
+        question, "CONSULTA", {"status": "ok"}, sources, claims, [], confidence
+    )
+    assert "No puedo verificarlo con las fuentes disponibles." in answer
+    assert "convergen parcialmente" not in answer
+
+
+def test_english_dna_claim_is_rendered_in_spanish_for_spanish_question():
+    claim = {
+        "texto": "DNA is the hereditary material in humans and almost all other organisms.",
+        "fuente": "https://example.gov/dna",
+    }
+    answer = response_generator.generar_respuesta(
+        "¿Qué es el ADN?",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}],
+        [claim],
+        [],
+        {"level": "BAJA"},
+    )
+    assert answer.startswith("El ADN (ácido desoxirribonucleico)")
