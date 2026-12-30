@@ -1,4 +1,4 @@
-"""API H27: motor determinista de análisis escéptico, sin proveedores externos."""
+"""API H27: orquestador Python de investigación y síntesis con LLM opcional."""
 import asyncio
 import os
 import time
@@ -49,7 +49,7 @@ async def enforce_rate_limit(request: Request, call_next):
         now = time.monotonic()
         forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
         client_ip = forwarded_ip or (request.client.host if request.client else "unknown")
-        rate_key = (client_ip, "chat" if path == "/chat" and method == "POST" else "get")
+        rate_key = (client_ip, "llm" if path == "/llm/chat" else "chat" if path == "/chat" and method == "POST" else "get")
         async with _RATE_LIMIT_LOCK:
             if now - _LAST_CLEANUP >= 60:
                 for key, values in list(_REQUESTS_BY_IP.items()):
