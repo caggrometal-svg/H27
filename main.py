@@ -177,18 +177,38 @@ async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="",
         "include_reasoning": False,
         "stream": False,
     }
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
-            upstream = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                json=body,
-            )
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail={"error": "model_timeout"})
-    except httpx.HTTPError:
-        raise HTTPException(status_code=502, detail={"error": "model_connection_failed"})
+    retryable_statuses = {429, 500, 502, 503, 504}
+    upstream = None
+    last_transport_error = None
+    async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
+        for attempt in range(3):
+            try:
+                upstream = await client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json=body,
+                )
+                if upstream.status_code not in retryable_statuses or attempt == 2:
+                    break
+                retry_after = upstream.headers.get("Retry-After", "")
+                try:
+                    delay = min(8.0, max(0.0, float(retry_after)))
+                except (TypeError, ValueError):
+                    delay = 0.5 * (2 ** attempt)
+                await asyncio.sleep(delay)
+            except httpx.TimeoutException as exc:
+                last_transport_error = exc
+                if attempt == 2:
+                    raise HTTPException(status_code=504, detail={"error": "model_timeout"})
+                await asyncio.sleep(0.5 * (2 ** attempt))
+            except httpx.HTTPError as exc:
+                last_transport_error = exc
+                if attempt == 2:
+                    raise HTTPException(status_code=502, detail={"error": "model_connection_failed"})
+                await asyncio.sleep(0.5 * (2 ** attempt))
 
+    if upstream is None:
+        raise HTTPException(status_code=502, detail={"error": "model_connection_failed"})
     if upstream.status_code == 429:
         retry_after = upstream.headers.get("Retry-After", "30")
         raise HTTPException(status_code=429, detail={"error": "provider_rate_limit", "retry_after": retry_after},
@@ -352,7 +372,8 @@ async def chat(request: ChatRequest):
             for x in claims[:12]
         ],
         "contradictions": conflictos[:6],
-        "confidence": confianza if resultado.get("status") == "ok" else None,
+        "confidence": float(confianza.get("score", 0.0)),
+        "confidence_details": confianza,
     }
     search_client.reset_request_id(search_context_token)
     return {
@@ -363,7 +384,8 @@ async def chat(request: ChatRequest):
         "source_links": fuentes_publicas,
         "claims": claims[:16] if mostrar_fuentes else [],
         "contradictions": conflictos[:8] if mostrar_fuentes else [],
-        "confidence": confianza if mostrar_fuentes else None,
+        "confidence": float(confianza.get("score", 0.0)),
+        "confidence_details": confianza,
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
         "tor_status": resultado.get("tor_status", "disabled"),
         "tor_error": resultado.get("tor_error"),
