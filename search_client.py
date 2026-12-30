@@ -14,7 +14,7 @@ from tor_search import buscar_tor, tor_enabled
 URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
-TOR_SEARCH_BUDGET_SECONDS = 8.0
+TOR_SEARCH_BUDGET_SECONDS = 18.0
 
 SEARCH_STOPWORDS = set("""
 a al algo algunas algunos ante antes como con contra cual cuando de del desde donde
