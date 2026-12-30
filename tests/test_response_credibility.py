@@ -15,7 +15,7 @@ def test_low_credibility_claim_is_not_presented():
         [],
         {"level": "BAJA"},
     )
-    assert answer == "No encontré información relevante para tu consulta."
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
 
 
 def test_suspicious_domain_is_never_accepted_as_backing():
