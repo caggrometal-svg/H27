@@ -262,14 +262,14 @@ async def _webrouter(query):
     def run():
         from web_router import WebRouter
         with WebRouter() as router:
-            response = router.search(query, max_results=8, timeout=20)
+            response = router.search(query, max_results=8, timeout=12)
             rows = getattr(response, "results", None) or []
             return _norm([{
                 "title": getattr(row, "title", ""),
                 "url": getattr(row, "url", ""),
                 "snippet": getattr(row, "description", ""),
             } for row in rows])
-    return await asyncio.wait_for(asyncio.to_thread(run), timeout=22)
+    return await asyncio.wait_for(asyncio.to_thread(run), timeout=15)
 
 
 class _DuckDuckGoParser(HTMLParser):
@@ -312,6 +312,7 @@ async def _duckduckgo(query, client):
             response = await client.get(
                 url,
                 params={"q": query},
+                timeout=httpx.Timeout(8.0, connect=2.5),
                 headers={"User-Agent": USER_AGENT},
             )
             if response.status_code == 202:
@@ -383,7 +384,7 @@ async def _public_fallback(query):
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                  headers={"User-Agent": USER_AGENT}) as client:
         tasks = [
-            asyncio.wait_for(_duckduckgo(query, client), timeout=22),
+            asyncio.wait_for(_duckduckgo(query, client), timeout=10),
             asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=15),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -397,7 +398,8 @@ async def _public_fallback(query):
     return _norm(combined), "+".join(providers) or "none"
 
 
-async def _buscar_una(query, relevance_query=None, clawifi_fn=None, skip_clawifi=False):
+async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
+                     skip_clawifi=False, skip_webrouter=False):
     relevance_query = relevance_query or query
     errors = []
     if not skip_clawifi:
@@ -414,12 +416,19 @@ async def _buscar_una(query, relevance_query=None, clawifi_fn=None, skip_clawifi
             errors.append("Clawifi: " + type(exc).__name__)
 
     async def collect(search_query):
-        outcomes = await asyncio.gather(
-            _observed("WebRouter", _webrouter(search_query)),
-            _public_fallback(search_query),
-            return_exceptions=True,
-        )
-        web_rows, public_result = outcomes
+        if skip_webrouter:
+            outcomes = await asyncio.gather(
+                _public_fallback(search_query),
+                return_exceptions=True,
+            )
+            web_rows, public_result = None, outcomes[0]
+        else:
+            outcomes = await asyncio.gather(
+                _observed("WebRouter", _webrouter(search_query)),
+                _public_fallback(search_query),
+                return_exceptions=True,
+            )
+            web_rows, public_result = outcomes
         combined, providers = [], []
         if isinstance(web_rows, Exception):
             errors.append("WebRouter: " + type(web_rows).__name__)
@@ -474,7 +483,7 @@ async def buscar(query):
         ]
     outcomes = await asyncio.gather(
         _buscar_una(searches[0], relevance_query),
-        *(_buscar_una(q, relevance_query, skip_clawifi=True) for q in searches[1:]),
+        *(_buscar_una(q, relevance_query, skip_clawifi=True, skip_webrouter=True) for q in searches[1:]),
         return_exceptions=True,
     )
     combined, seen, providers, errors = [], set(), [], []
