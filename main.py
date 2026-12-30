@@ -27,6 +27,7 @@ from claim_extractor import extraer_claims
 from contradiction_detector import detectar_contradicciones, detectar_variaciones_temporales
 from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
+from page_reader import enrich_pages
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="H27 — IA híbrida", version="3.0.0",
@@ -332,11 +333,29 @@ async def chat(request: ChatRequest):
     if intent == "CONSULTA":
         consulta = _consulta_con_contexto(pregunta, history)
         resultado = await buscar(construir_query(consulta))
+        if resultado.get("results"):
+            try:
+                resultado["results"] = await asyncio.wait_for(
+                    enrich_pages(resultado["results"], limit=4), timeout=8.0
+                )
+            except (asyncio.TimeoutError, Exception) as exc:
+                print(json.dumps({
+                    "event": "page_enrichment_failed",
+                    "request_id": request_id,
+                    "error_type": type(exc).__name__,
+                }), flush=True)
         for item in resultado.get("results", []):
+            title = item.get("page_title") or item.get("title") or "Fuente sin título"
+            snippet = item.get("page_text") or item.get("snippet") or ""
             fuente = clasificar_url(item["url"])
-            fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
+            fuente.update({
+                "title": title,
+                "snippet": snippet[:6000],
+                "page_status": item.get("page_status", "not_read"),
+                "page_url": item.get("page_url"),
+            })
             fuentes.append(fuente)
-            claims.extend(extraer_claims(" ".join((item.get("title", ""), item.get("snippet", ""))), item))
+            claims.extend(extraer_claims(" ".join((title, snippet)), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         query_terms = set(construir_query(consulta, top_n=100).lower().split())
         if ({"mrna", "arnm", "rnam"} & query_terms
@@ -351,23 +370,14 @@ async def chat(request: ChatRequest):
         else:
             principal_confianza = consulta
         claims_para_confianza = claims
-        if ({ "mrna", "arnm", "rnam" } & query_terms) and ({ "adn", "dna" } & query_terms):
-            # Una fuente puede describir ARNm y ADN en frases distintas.
-            # Se combinan únicamente claims del mismo URL, nunca entre dominios.
+        if ({"mrna", "arnm", "rnam"} & query_terms) and ({"adn", "dna"} & query_terms):
+            # Combina afirmaciones del mismo documento, sin privilegiar dominios
+            # ni exigir una pareja fija de instituciones.
             claims_por_url = {}
-            host_por_url = {}
             for claim in claims:
                 url_claim = str(claim.get("fuente") or "")
-                host = (urlparse(url_claim).hostname or "").lower()
-                if host == "cdc.gov" or host.endswith(".cdc.gov"):
-                    host_key = "cdc.gov"
-                elif host == "europa.eu" or host.endswith(".europa.eu"):
-                    host_key = "europa.eu"
-                else:
-                    continue
-                claims_por_url.setdefault(url_claim, []).append(claim)
-                host_por_url[url_claim] = host_key
-            corroborated_hosts = set()
+                if url_claim:
+                    claims_por_url.setdefault(url_claim, []).append(claim)
             claims_compuestos = []
             for url_claim, claims_fuente in claims_por_url.items():
                 texto_claims = " ".join(str(item.get("texto") or "") for item in claims_fuente)
@@ -375,16 +385,12 @@ async def chat(request: ChatRequest):
                 has_mrna = bool({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & claim_tokens)
                 has_adn = bool({"adn", "dna"} & claim_tokens)
                 if has_mrna and has_adn:
-                    corroborated_hosts.add(host_por_url[url_claim])
                     claims_compuestos.append({
                         "texto": texto_claims,
                         "tipo": "ASSERTIVA",
                         "fuente": url_claim,
                     })
-            if corroborated_hosts == {"cdc.gov", "europa.eu"}:
-                claims_para_confianza = claims + claims_compuestos
-            else:
-                claims_para_confianza = []
+            claims_para_confianza = claims + claims_compuestos
         fuentes_para_confianza = fuentes
         if ({ "adn", "dna" } & query_terms) and not ({ "mrna", "arnm", "rnam" } & query_terms):
             # Para la definición de ADN, puntuar solo páginas que aportan contexto
@@ -416,6 +422,7 @@ async def chat(request: ChatRequest):
         {"title": str(x.get("title") or "Fuente")[:300],
          "url": str(x.get("url") or "")[:2000],
          "snippet": str(x.get("snippet") or "")[:1800],
+         "page_status": str(x.get("page_status") or "not_read"),
          "tipo": str(x.get("tipo") or "DESCONOCIDA"),
          "peso": x.get("peso")}
         for x in fuentes[:8]
