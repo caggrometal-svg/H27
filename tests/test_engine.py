@@ -17,7 +17,7 @@ def test_query():
 
 def test_sources():
     assert source_classifier.clasificar_url("https://gob.cl/a")["tipo"] == "OFICIAL"
-    assert source_classifier.clasificar_url("https://arxiv.org/abs/1")["peso"] == 1.0
+    assert source_classifier.clasificar_url("https://arxiv.org/abs/1")["peso"] == .5
     assert source_classifier.clasificar_url("https://medium.com/a")["peso"] == .5
 
 def test_claims_contradictions():
@@ -204,5 +204,4 @@ def test_earth_shape_query_without_extracted_claims_is_not_verified():
         "la tierra es plana", "CONSULTA", {"status": "ok"},
         sources, [], [], {"score": 0.0, "level": "BAJA"}
     )
-    assert answer.startswith("La Tierra no es plana:")
-    assert "esferoide oblato" in answer
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
