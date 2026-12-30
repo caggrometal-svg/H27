@@ -157,3 +157,22 @@ def test_factual_confidence_requires_extracted_aligned_claims():
     assert verified["score"] == 1.0
     assert verified["agreement"] == 1.0
     assert verified["independence"] == 1.0
+
+
+
+def test_chat_meta_intents_return_fixed_meta_confidence():
+    from fastapi.testclient import TestClient
+    import main
+
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    main.redis_client = FakeRedis()
+    client = TestClient(main.app)
+    for message in ("hola", "quién eres"):
+        response = client.post("/chat", json={"message": message})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["confidence"] == 0.5
+        assert data["confidence_details"]["intent"] == "META"
