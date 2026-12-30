@@ -70,10 +70,10 @@ async def log_tor_startup_status():
 
 
 async def _probe_socks(proxy):
-    parsed = urlparse(proxy)
-    host = parsed.hostname or "127.0.0.1"
-    port = parsed.port or 0
     try:
+        parsed = urlparse(proxy)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 0
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(host, port), timeout=1.5
         )
