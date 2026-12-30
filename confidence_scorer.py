@@ -58,8 +58,9 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         else:
             reason = "sin_claim_verificable" if not contenido_claims else f"claim_no_alineado: jaccard {j:.3f}"
         breakdown.append({
-            "fuente": url, "tipo": tipo, "jaccard": round(j, 3),
-            "alineada": aligned, "razon": reason,
+            "fuente": url, "tipo": tipo, "peso": float(fuente.get("peso", 0.0) or 0.0),
+            "jaccard": round(j, 3), "aporte": 0.0,
+            "aplica": aligned, "alineada": aligned, "razon": reason,
         })
         _LOG.debug("confidence source=%s aligned=%s jaccard=%.4f", url, aligned, j)
 
