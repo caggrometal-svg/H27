@@ -108,9 +108,16 @@ async def run_audit():
         rows = result.get("results", [])
         urls = [row.get("url", "") for row in rows
                 if tor_search._onion_target(row.get("url"))]
-        return {"tor_status": result.get("status"), "error": result.get("error"),
-                "onion_url_count": len(urls), "sources": rows[:8],
-                "passed": len(urls) >= 1}
+        return {
+            "tor_status": result.get("status"),
+            "http_status": result.get("http_status"),
+            "form_token_detected": result.get("form_token_detected", False),
+            "result_markup_detected": result.get("result_markup_detected", False),
+            "onion_url_count": len(urls),
+            "error": result.get("error"),
+            "sources": rows[:8],
+            "passed": len(urls) >= 1,
+        }
 
     checks.append(await check("ahmia", ahmia))
     passed = sum(1 for item in checks if item.get("passed") is True)
