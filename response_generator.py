@@ -111,6 +111,35 @@ def _dominio_independiente(url):
     return ".".join(labels[-3:]) if suffix in _MULTI_LABEL_SUFFIXES else suffix
 
 
+def _texto_fuente(fuente):
+    return str(
+        (fuente or {}).get("page_text") or (fuente or {}).get("snippet")
+        or (fuente or {}).get("index_snippet") or (fuente or {}).get("title") or ""
+    )
+
+
+def _contenido_duplicado(fuente_a, fuente_b):
+    texto_a = _tokens_contenido(_texto_fuente(fuente_a))
+    texto_b = _tokens_contenido(_texto_fuente(fuente_b))
+    if len(texto_a) < 3 or len(texto_b) < 3:
+        return False
+    union = texto_a | texto_b
+    return bool(union) and len(texto_a & texto_b) / len(union) >= 0.90
+
+
+def _dominios_independientes_fuentes(fuentes):
+    domains, distinct_sources = set(), []
+    for fuente in fuentes or []:
+        domain = _dominio_independiente(fuente.get("url", ""))
+        if not domain or domain in domains:
+            continue
+        if any(_contenido_duplicado(fuente, prior) for prior in distinct_sources):
+            continue
+        domains.add(domain)
+        distinct_sources.append(fuente)
+    return domains
+
+
 def _fuente_no_confiable(fuente):
     url = str((fuente or {}).get("url", "")).lower()
     host = _dominio(url)
@@ -137,6 +166,9 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
         otro_dominio = _dominio_independiente(otro_url)
         if (not otro_dominio or otro_dominio == dominio_actual
                 or _fuente_no_confiable({"url": otro_url})):
+            continue
+        otra_fuente = next((item for item in fuentes if str(item.get("url", "")) == otro_url), {})
+        if _contenido_duplicado(fuente, otra_fuente):
             continue
         otro_texto = _tokens_contenido(otro.get("texto", ""))
         union = texto | otro_texto
@@ -192,7 +224,8 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
             corroborating_sources[host] = fuente
         nucleus_mechanism_supported = nucleus_mechanism_supported or explica_nucleo
 
-    if len(corroborating_sources) < 2 or not nucleus_mechanism_supported:
+    if (len(_dominios_independientes_fuentes(corroborating_sources.values())) < 2
+            or not nucleus_mechanism_supported):
         return None
 
     # Cada dominio oficial debe aportar una afirmación extraída relacionada.
@@ -222,7 +255,7 @@ def _sintesis_adn_definicion(pregunta, fuentes, claims=None):
     tokens = _tokens_contenido(pregunta)
     if not ({"adn", "dna"} & tokens) or ({"mrna", "arnm", "rnam"} & tokens):
         return None
-    corroborating_domains = set()
+    corroborating_sources = []
     for fuente in fuentes or []:
         host = _dominio(fuente.get("url", ""))
         evidencia = " ".join((
@@ -241,8 +274,8 @@ def _sintesis_adn_definicion(pregunta, fuentes, claims=None):
         tiene_definicion = bool(re.search(r"\b(molecula|molecule)\b", normalizada))
         tiene_funcion = bool(re.search(r"\b(informacion genetica|genetic information|genetic instructions)\b", normalizada))
         if host and tiene_adn and tiene_nombre and tiene_definicion and tiene_funcion:
-            corroborating_domains.add(host)
-    if len(corroborating_domains) >= 2:
+            corroborating_sources.append(fuente)
+    if len(_dominios_independientes_fuentes(corroborating_sources)) >= 2:
         return (
             "El ADN (ácido desoxirribonucleico) es la molécula que almacena y "
             "transmite la información genética de los seres vivos."
@@ -255,7 +288,7 @@ def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
     consulta = _tokens_contenido(pregunta)
     if not {"tierra", "plana"} <= consulta:
         return None
-    corroborating_domains = set()
+    corroborating_sources = []
     for fuente in fuentes or []:
         host = _dominio(fuente.get("url", ""))
         evidencia = " ".join((
@@ -271,8 +304,8 @@ def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
             continue
         tokens = _tokens_contenido(evidencia)
         if host and ({"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & tokens):
-            corroborating_domains.add(host)
-    if len(corroborating_domains) >= 2:
+            corroborating_sources.append(fuente)
+    if len(_dominios_independientes_fuentes(corroborating_sources)) >= 2:
         return (
             "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
             "casi esférico y ligeramente achatado en los polos. El geoide describe "
