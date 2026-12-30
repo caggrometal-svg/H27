@@ -68,19 +68,24 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
             + claims_por_fuente.get(url, [])
         )
         j = _jaccard(principal, contenido)
-        alineada = j > UMBRAL_ALINEACION or _entidad_ancla(principal, contenido)
+        alineada_lexica = j > UMBRAL_ALINEACION
+        ancla_entidad = _entidad_ancla(principal, contenido)
+        alineada = alineada_lexica or ancla_entidad
         aporte = 0.0
         if alineada:
             alineadas.append(fuente)
-            if peso > 0.7:
-                aporte = 0.15
-            elif 0.5 <= peso <= 0.7:
-                aporte = 0.10
-            elif 0.3 <= peso < 0.5 and aportes_bajos < 2:
-                aporte = 0.05
-                aportes_bajos += 1
-            score += aporte
-            razon = f"alineacion_ok: jaccard {j:.3f} > {UMBRAL_ALINEACION}"
+            if alineada_lexica:
+                if peso > 0.7:
+                    aporte = 0.15
+                elif 0.5 <= peso <= 0.7:
+                    aporte = 0.10
+                elif 0.3 <= peso < 0.5 and aportes_bajos < 2:
+                    aporte = 0.05
+                    aportes_bajos += 1
+                score += aporte
+                razon = f"alineacion_lexica: jaccard {j:.3f} > {UMBRAL_ALINEACION}"
+            else:
+                razon = "entidad_ancla: coincidencia de nombre propio; sin aporte automático a confianza"
         else:
             razon = f"sin_alineacion: jaccard {j:.3f} < {UMBRAL_ALINEACION}"
         _LOG.debug("confidence source=%s weight=%.3f jaccard=%.6f aligned=%s contribution=%.3f", url, peso, j, alineada, aporte)
