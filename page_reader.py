@@ -1,0 +1,204 @@
+"""Lectura segura y acotada de páginas públicas para ampliar evidencia.
+
+No ejecuta JavaScript, no descarga archivos binarios y nunca abre destinos .onion
+por la conexión pública. Las páginas recuperadas se consideran contenido no confiable.
+"""
+import asyncio
+import ipaddress
+import socket
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse
+
+import httpx
+
+USER_AGENT = "H27/3.1 (public research reader)"
+PAGE_TIMEOUT = httpx.Timeout(4.5, connect=2.0)
+MAX_BYTES = 1_500_000
+MAX_TEXT = 6000
+MAX_REDIRECTS = 2
+ALLOWED_CONTENT_TYPES = {
+    "text/html", "application/xhtml+xml", "text/plain",
+}
+
+
+class _PageTextParser(HTMLParser):
+    """Extrae texto visible y título sin ejecutar contenido de la página."""
+
+    HIDDEN = {"script", "style", "noscript", "svg", "iframe", "canvas",
+              "template", "form", "nav", "footer"}
+    BLOCKS = {"p", "div", "section", "article", "main", "h1", "h2", "h3",
+              "h4", "li", "blockquote", "pre", "br"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.title_parts = []
+        self._hidden = 0
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in self.HIDDEN:
+            self._hidden += 1
+        if tag == "title":
+            self._in_title = True
+        if not self._hidden and tag in self.BLOCKS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag == "title":
+            self._in_title = False
+        if tag in self.HIDDEN and self._hidden:
+            self._hidden -= 1
+        if not self._hidden and tag in self.BLOCKS:
+            self.parts.append(" ")
+
+    def handle_data(self, data):
+        if self._hidden:
+            return
+        value = " ".join(str(data or "").split())
+        if not value:
+            return
+        if self._in_title:
+            self.title_parts.append(value)
+        else:
+            self.parts.append(value)
+
+    def result(self):
+        title = " ".join(self.title_parts).strip()[:240]
+        text = " ".join(" ".join(self.parts).split())[:MAX_TEXT]
+        return title, text
+
+
+def _validate_public_url(url):
+    try:
+        parsed = urlparse(str(url or "").strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return None
+        if parsed.username or parsed.password:
+            return None
+        if parsed.hostname.lower().endswith(".onion"):
+            return None
+        if parsed.port not in (None, 80, 443):
+            return None
+        host = parsed.hostname.rstrip(".").lower()
+        if host in {"localhost"} or host.endswith((".localhost", ".local", ".internal")):
+            return None
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address and not address.is_global:
+            return None
+        return parsed
+    except (TypeError, ValueError):
+        return None
+
+
+async def _resolve_public_host(host, port):
+    try:
+        records = await asyncio.wait_for(
+            asyncio.to_thread(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM),
+            timeout=2.0,
+        )
+    except (OSError, asyncio.TimeoutError):
+        return False
+    addresses = {record[4][0] for record in records}
+    if not addresses:
+        return False
+    try:
+        return all(ipaddress.ip_address(address).is_global for address in addresses)
+    except ValueError:
+        return False
+
+
+async def read_page(url, client=None):
+    """Lee texto de una página pública con controles SSRF, tamaño y redirección."""
+    current = str(url or "")
+    owns_client = client is None
+    if owns_client:
+        client = httpx.AsyncClient(
+            timeout=PAGE_TIMEOUT,
+            follow_redirects=False,
+            trust_env=False,
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9"},
+        )
+    try:
+        for redirect_count in range(MAX_REDIRECTS + 1):
+            parsed = _validate_public_url(current)
+            if not parsed:
+                return {"page_status": "blocked", "page_text": ""}
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            if not await _resolve_public_host(parsed.hostname, port):
+                return {"page_status": "blocked", "page_text": ""}
+            response = await client.get(current, follow_redirects=False)
+            if response.status_code in {301, 302, 303, 307, 308}:
+                location = response.headers.get("location")
+                if not location or redirect_count >= MAX_REDIRECTS:
+                    return {"page_status": "redirect_limit", "page_text": ""}
+                current = urljoin(str(response.url), location)
+                continue
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            if content_type not in ALLOWED_CONTENT_TYPES:
+                return {"page_status": "unsupported_content_type", "page_text": ""}
+            raw = bytearray()
+            async for chunk in response.aiter_bytes():
+                raw.extend(chunk)
+                if len(raw) > MAX_BYTES:
+                    return {"page_status": "page_too_large", "page_text": ""}
+            encoding = response.encoding or "utf-8"
+            body = bytes(raw).decode(encoding, errors="replace")
+            if content_type == "text/plain":
+                title, text = "", " ".join(body.split())[:MAX_TEXT]
+            else:
+                parser = _PageTextParser()
+                parser.feed(body)
+                title, text = parser.result()
+            return {
+                "page_status": "read" if text else "empty",
+                "page_title": title,
+                "page_text": text,
+                "page_url": str(response.url),
+                "page_content_type": content_type,
+            }
+        return {"page_status": "redirect_limit", "page_text": ""}
+    except (httpx.HTTPError, UnicodeError, ValueError, OSError, asyncio.TimeoutError) as exc:
+        return {"page_status": "error", "page_error": type(exc).__name__, "page_text": ""}
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
+async def enrich_pages(rows, limit=4):
+    """Amplía solo resultados web públicos; los fallos individuales no abortan la búsqueda."""
+    candidates = [
+        row for row in (rows or [])
+        if isinstance(row, dict) and _validate_public_url(row.get("url"))
+    ][:max(0, min(int(limit), 4))]
+    if not candidates:
+        return rows or []
+    async with httpx.AsyncClient(
+        timeout=PAGE_TIMEOUT,
+        follow_redirects=False,
+        trust_env=False,
+        headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9"},
+        limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),
+    ) as client:
+        results = await asyncio.gather(
+            *(read_page(row.get("url"), client=client) for row in candidates),
+            return_exceptions=True,
+        )
+    by_url = {}
+    for row, result in zip(candidates, results):
+        if isinstance(result, Exception):
+            by_url[row.get("url")] = {"page_status": "error", "page_error": type(result).__name__, "page_text": ""}
+        else:
+            by_url[row.get("url")] = result
+    enriched = []
+    for row in rows or []:
+        item = dict(row)
+        item.update(by_url.get(item.get("url"), {}))
+        enriched.append(item)
+    return enriched
