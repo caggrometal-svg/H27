@@ -399,9 +399,11 @@ async def buscar(query):
             "provider": "+".join(dict.fromkeys(providers)) or "none",
             "results": combined[:16],
             "tor_status": tor_result.get("status", "disabled"),
+            "tor_error": tor_result.get("error"),
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
         "tor_status": tor_result.get("status", "disabled"),
+        "tor_error": tor_result.get("error"),
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }
