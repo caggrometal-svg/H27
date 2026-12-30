@@ -173,8 +173,12 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
     # A trusted domain cannot make an unrelated claim answer the user's question.
-    claims = [c for c in claims if _texto_relevante(c.get("texto", ""), pregunta)]
+    claims_originales = claims
+    claims = [c for c in claims_originales if _texto_relevante(c.get("texto", ""), pregunta)]
     if not claims:
+        if any(not _respaldo_claim(c, fuentes, confianza, claims_originales)
+               for c in claims_originales):
+            return RESPUESTA_NO_VERIFICABLE
         return "No encontré información relevante para tu consulta."
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
     contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
