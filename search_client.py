@@ -326,7 +326,7 @@ async def _public_fallback(query):
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                  headers={"User-Agent": USER_AGENT}) as client:
         tasks = [
-            asyncio.wait_for(_observed("DuckDuckGo", _duckduckgo(query, client)), timeout=12),
+            asyncio.wait_for(_duckduckgo(query, client), timeout=12),
             asyncio.wait_for(_bing_rss(query, client), timeout=12),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
