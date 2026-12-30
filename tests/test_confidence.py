@@ -15,7 +15,7 @@ def test_unverified_source_does_not_inflate_confidence():
 def test_verified_claim_uses_agreement_and_independence_formula():
     sources = [
         {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
-         "title": "claim matching evidence", "snippet": "claim matching evidence"}
+         "title": "claim matching evidence", "snippet": "claim matching evidence", "peso": 1.0}
         for i in range(3)
     ]
     claims = [
@@ -33,8 +33,8 @@ def test_verified_claim_uses_agreement_and_independence_formula():
 
 def test_contradiction_reduces_factual_score():
     sources = [
-        {"url": "https://a.gov/a", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy"},
-        {"url": "https://b.gov/b", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy"},
+        {"url": "https://a.gov/a", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy", "peso": 1.0},
+        {"url": "https://b.gov/b", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy", "peso": 1.0},
     ]
     claims = [
         {"fuente": source["url"], "texto": "vaccine evidence supports efficacy"}
@@ -58,7 +58,7 @@ def test_empty_search_has_zero_factual_agreement():
 def test_breakdown_reflects_every_source_and_schema():
     sources = [
         {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
-         "snippet": "claim matching evidence"}
+         "snippet": "claim matching evidence", "peso": 1.0}
         for i in range(5)
     ]
     claims = [
