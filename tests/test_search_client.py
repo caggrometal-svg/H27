@@ -318,11 +318,14 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
             "status": "ok",
             "provider": "Ahmia/Tor",
             "results": [{
-                "title": "Security service",
+                "title": "Cybersecurity service",
                 "url": "http://security123.onion/",
-                "snippet": "Hidden service accessible through Tor.",
+                "snippet": "Computer security resources and defensive tools.",
             }],
             "query_used": "security",
+            "socks_status": "active",
+            "http_status": 200,
+            "query_attempts": 1,
         }
 
     monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
@@ -333,6 +336,10 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
         search_client.buscar("servicios ocultos relacionados con seguridad informática")
     )
     assert result["status"] == "ok"
+    assert result["socks_status"] == "active"
+    assert result["tor_http_status"] == 200
+    assert result["query_attempts"] == 1
+    assert result["onion_url_count"] == 1
     assert result["tor_status"] == "ok"
     assert any(row["url"].endswith(".onion/") for row in result["results"])
 
