@@ -184,7 +184,7 @@ def classify_status(status_code):
 @app.post("/llm/chat")
 async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
     """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
-    key = os.getenv("H27_GROQ_API_KEY", "").strip() or x_groq_api_key.strip()
+    key = x_groq_api_key.strip() or os.getenv("H27_GROQ_API_KEY", "").strip()
     if not key.startswith("gsk_") or len(key) < 24 or len(key) > 256:
         raise HTTPException(status_code=401, detail={"error": "invalid_api_key_format"})
     body = {
