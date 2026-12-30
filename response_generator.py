@@ -162,7 +162,7 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
         ).lower()
         texto = "".join(c for c in texto if not unicodedata.combining(c))
         afirma_no_cambio = bool(re.search(
-            r"(?:no|tampoco|ninguna).{0,100}(?:cambiar|modificar|alterar|interactuar).{0,80}(?:adn|dna)"
+            r"(?:no|tampoco|ninguna).{0,100}(?:cambiar|modificar|modifica|modifican|alterar|altera|interactuar|interactua|interactuan).{0,80}(?:adn|dna)"
             r"|(?:adn|dna).{0,80}(?:no cambia|no se modifica|no interactua)",
             texto,
         ))
