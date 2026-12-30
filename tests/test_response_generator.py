@@ -53,3 +53,23 @@ def test_earth_shape_relevance_accepts_geodesy_evidence():
         "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
         "la tierra es plana",
     )
+
+
+def test_official_earth_shape_claim_becomes_clear_spanish_answer():
+    from response_generator import generar_respuesta
+
+    url = "https://science.nasa.gov/earth/"
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": url, "tipo": "OFICIAL", "title": "Earth shape"}],
+        [{
+            "texto": "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
+            "fuente": url,
+        }],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer
