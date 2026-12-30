@@ -219,7 +219,7 @@ def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
         if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
             continue
         url = str(fuente.get("url") or "")
-        if confianza and url not in aligned_urls:
+        if confianza and confianza.get("breakdown") and url not in aligned_urls:
             continue
         claim_text = " ".join(
             str(claim.get("texto") or "")
