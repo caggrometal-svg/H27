@@ -23,3 +23,24 @@ def test_conversational_answers_are_not_labeled_as_web_search():
     assert 'metadata.research_status==="skipped"' in app
     assert '"Conversación local · sin búsqueda web"' in app
     assert '"TOR · no consultado"' in app
+
+
+def test_hybrid_llm_configuration_is_session_scoped_and_uses_server_proxy():
+    html = Path("web/index.html").read_text()
+    app = Path("web/app.js").read_text()
+    backend = Path("main.py").read_text()
+
+    assert 'id="settings-open"' in html
+    assert 'id="groq-key"' in html
+    assert 'id="llm-test"' in html
+    assert 'id="llm-save"' in html
+    assert 'sessionStorage.setItem(GROQ_KEY,value)' in app
+    assert 'sessionStorage.removeItem(GROQ_KEY)' in app
+    assert 'localStorage.setItem(GROQ_KEY' not in app
+    assert 'apiUrl("/llm/chat")' in app
+    assert '"X-Groq-API-Key":key' in app
+    assert 'api.groq.com' not in app
+    assert 'openai/gpt-oss-120b' in backend
+    assert 'reasoning_effort' in backend
+    assert 'include_reasoning' in backend
+    assert 'X-Groq-API-Key' in backend
