@@ -432,52 +432,46 @@ async def _public_fallback(query):
 
 async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
                      skip_clawifi=False, skip_webrouter=False):
+    """Agrega proveedores en paralelo; un índice no puede monopolizar la búsqueda."""
     relevance_query = relevance_query or query
     errors = []
-    if not skip_clawifi:
-        clawifi_call = clawifi_fn or _clawifi
-        try:
-            results = await asyncio.wait_for(
-                _observed("Clawifi", clawifi_call(query)), timeout=14
-            )
-            results = _filter_relevant(results, relevance_query)
-            if results:
-                return results, "Clawifi", errors
-            errors.append("Clawifi: sin resultados pertinentes")
-        except Exception as exc:
-            errors.append("Clawifi: " + type(exc).__name__)
 
     async def collect(search_query):
-        if skip_webrouter:
-            outcomes = await asyncio.gather(
-                _public_fallback(search_query),
-                return_exceptions=True,
-            )
-            web_rows, public_result = None, outcomes[0]
-        else:
-            outcomes = await asyncio.gather(
-                _observed("WebRouter", _webrouter(search_query)),
-                _public_fallback(search_query),
-                return_exceptions=True,
-            )
-            web_rows, public_result = outcomes
+        tasks, labels = [], []
+        if not skip_clawifi:
+            clawifi_call = clawifi_fn or _clawifi
+            tasks.append(asyncio.wait_for(
+                _observed("Clawifi", clawifi_call(search_query)), timeout=14
+            ))
+            labels.append("Clawifi")
+        if not skip_webrouter:
+            tasks.append(_observed("WebRouter", _webrouter(search_query)))
+            labels.append("WebRouter")
+        tasks.append(_public_fallback(search_query))
+        labels.append("public")
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
         combined, providers = [], []
-        if isinstance(web_rows, Exception):
-            errors.append("WebRouter: " + type(web_rows).__name__)
-        else:
-            web_rows = _filter_relevant(web_rows, relevance_query)
-            if web_rows:
-                combined.extend(web_rows)
-                providers.append("WebRouter")
-        if isinstance(public_result, Exception):
-            errors.append("buscadores públicos: " + type(public_result).__name__)
-        else:
-            public_rows, public_provider = public_result
-            public_rows = _filter_relevant(public_rows, relevance_query)
-            if public_rows:
-                combined.extend(public_rows)
-                if public_provider and public_provider != "none":
-                    providers.extend(public_provider.split("+"))
+        for label, outcome in zip(labels, outcomes):
+            if isinstance(outcome, Exception):
+                if label == "public":
+                    errors.append("buscadores públicos: " + type(outcome).__name__)
+                else:
+                    errors.append(label + ": " + type(outcome).__name__)
+                continue
+            if label == "public":
+                public_rows, public_provider = outcome
+                rows = _filter_relevant(public_rows, relevance_query)
+                if rows:
+                    combined.extend(rows)
+                    if public_provider and public_provider != "none":
+                        providers.extend(public_provider.split("+"))
+            else:
+                rows = _filter_relevant(outcome, relevance_query)
+                if rows:
+                    combined.extend(rows)
+                    providers.append(label)
+                else:
+                    errors.append(label + ": sin resultados pertinentes")
         return _norm(combined), list(dict.fromkeys(providers))
 
     rows, providers = await collect(query)
