@@ -138,7 +138,7 @@ jobs:
           retention-days: 7
 
   production-health:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Production /health HTTP check
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -161,7 +161,7 @@ jobs:
           exit 1
 
   security-live:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Production rate limit and CORS
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -279,7 +279,7 @@ jobs:
           PY
 
   production-smoke:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Four production chat queries
     needs: security-live
     runs-on: ubuntu-latest
