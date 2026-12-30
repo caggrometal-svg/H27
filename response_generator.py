@@ -25,11 +25,11 @@ def _fuente_no_confiable(fuente):
 
 
 def _respaldo_claim(claim, fuentes, confianza, claims):
-    """Política conservadora: clasificación fuerte, dos dominios que repitan el claim o confianza MEDIA+.
+    """Exige fuente primaria/oficial/corporativa o dos dominios distintos con el mismo claim.
 
-    La clasificación de dominio es orientativa, no certifica verdad. Los dominios
-    sospechosos se excluyen siempre. La corroboración exige coincidencia textual
-    normalizada para no confundir claims distintos.
+    La puntuación global de alineación no sustituye evidencia para una afirmación
+    individual. La clasificación de dominio es orientativa, no certifica verdad.
+    Los dominios sospechosos se excluyen siempre.
     """
     url = str(claim.get("fuente", ""))
     fuente = next((f for f in fuentes if str(f.get("url", "")) == url), {})
@@ -49,7 +49,8 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
                 dominios.add(dominio)
     if len(dominios) >= 2:
         return True
-    return (confianza or {}).get("level") in {"MEDIA", "ALTA"}
+    # A global lexical score is not evidence for this individual claim.
+    return False
 
 
 def _sintesis_fuente_oficial(fuentes):
@@ -74,7 +75,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         if "nombre" in p or "llamas" in p or "who are you" in p or "what is your name" in p or "what's your name" in p:
             return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
         if "online" in p or "conect" in p:
-            return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo. ¿Qué necesitas?"
+            return "Sí, estoy disponible. Recibí tu mensaje y el servidor está respondiendo ahora. ¿Qué necesitas revisar?"
+        if any(x in p for x in ("que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "continuamos", "como seguimos")):
+            return "Dime qué tema quieres revisar. Puedo continuar desde el contexto de esta conversación."
         if "entiend" in p:
             return "Puedo seguir el contexto escrito y mantener el hilo de la conversación. ¿Qué quieres aclarar?"
         if "funcion" in p or "haces" in p or "sirves" in p:

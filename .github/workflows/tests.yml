@@ -2,7 +2,7 @@ name: H27 Tests and Production Verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/**"]
     paths:
       - "*.py"
       - "tests/**"
@@ -47,6 +47,8 @@ jobs:
           pip install -r requirements.txt
       - name: Compile engine
         run: python -m compileall -q .
+      - name: Validate browser JavaScript syntax
+        run: node --check web/app.js
       - name: Run unit tests
         run: |
           PYTHONPATH=. pytest -q
@@ -136,7 +138,7 @@ jobs:
           retention-days: 7
 
   production-health:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Production /health HTTP check
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -159,7 +161,7 @@ jobs:
           exit 1
 
   security-live:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Production rate limit and CORS
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -277,7 +279,7 @@ jobs:
           PY
 
   production-smoke:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     name: Four production chat queries
     needs: security-live
     runs-on: ubuntu-latest
