@@ -92,3 +92,5 @@ curl --request PATCH \
 Después del cambio, consultar el servicio mediante la API o el Dashboard y confirmar que `healthCheckPath` sea `/health`. La presencia de `healthCheckPath: /health` en `render.yaml` no demuestra por sí sola que la configuración real del servicio ya se haya actualizado.
 
 El workflow `.github/workflows/tests.yml` incluye un job de producción que comprueba que `GET /health` responde HTTP 200. Este chequeo se omite en eventos `pull_request` para no confundir el estado de producción con el de una rama no desplegada.
+
+- Si Redis pierde conexión, el limitador de solicitudes pasa a memoria local acotada en vez de bloquear el chat con HTTP 503; /health y /ready muestran el modo degradado.
