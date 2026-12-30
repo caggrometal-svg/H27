@@ -381,11 +381,24 @@ async def _bing_rss(query, client):
 
 async def _public_fallback(query):
     """Dos índices públicos independientes; no requieren claves ni cookies."""
-    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                 headers={"User-Agent": USER_AGENT}) as client:
+    async with (
+        httpx.AsyncClient(
+            transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0"),
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
+        ) as ddg_client,
+        httpx.AsyncClient(
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
+        ) as bing_client,
+    ):
         tasks = [
-            asyncio.wait_for(_duckduckgo(query, client), timeout=10),
-            asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=15),
+            asyncio.wait_for(_duckduckgo(query, ddg_client), timeout=10),
+            asyncio.wait_for(
+                _observed("Bing RSS", _bing_rss(query, bing_client)), timeout=15
+            ),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
     combined, providers = [], []
