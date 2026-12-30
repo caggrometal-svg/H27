@@ -13,6 +13,7 @@ function syncViewport(){const vv=window.visualViewport;if(vv){document.documentE
 syncViewport();window.addEventListener("resize",syncViewport,{passive:true});if(window.visualViewport){window.visualViewport.addEventListener("resize",syncViewport,{passive:true});window.visualViewport.addEventListener("scroll",syncViewport,{passive:true});}
 let history=[];try{history=JSON.parse(localStorage.getItem("h27_history")||"[]");}catch(_){}
 let serverLlmReady=false;
+let rateLimitDegraded=false;
 let healthInFlight=false;
 let healthRetryTimer=null;
 let healthRetryDelay=5000;
@@ -42,9 +43,11 @@ async function health(){
   if(!r.ok)throw Error("HTTP "+r.status);
   const data=await r.json();
   serverLlmReady=data.server_llm_ready===true;
+  rateLimitDegraded=data.rate_limit_store_degraded===true;
   if(healthRetryTimer){clearTimeout(healthRetryTimer);healthRetryTimer=null;}
   healthRetryDelay=5000;
-  status(getGroqKey()||serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar","active");
+  const baseStatus=getGroqKey()||serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar";
+  status(baseStatus+(rateLimitDegraded?" · límite local temporal":""),"active");
   return true;
  }catch(_){
   status("Reconectando servidor…","error");
@@ -62,7 +65,7 @@ function closeLlmSettings(){llmDialog.hidden=true;}
 $("settings-open").addEventListener("click",openLlmSettings);
 $("llm-close").addEventListener("click",closeLlmSettings);
 $("llm-save").addEventListener("click",()=>{const value=groqInput.value.trim();if(!value.startsWith("gsk_")||value.length<24||value.length>256){setLlmStatus("Formato de clave no válido. Debe ser una clave Groq que comience por gsk_.","error");return;}try{sessionStorage.setItem(GROQ_KEY,value);groqInput.value="";groqInput.placeholder="Clave guardada en esta sesión";setLlmStatus("Clave guardada solo en esta sesión. Pulsa PROBAR CLAVE para verificar la conexión.","success");status("Núcleo conectado · Groq configurado","active");}catch(_){setLlmStatus("El navegador no permitió guardar la clave de sesión.","error");}});
-$("llm-disconnect").addEventListener("click",()=>{try{sessionStorage.removeItem(GROQ_KEY);}catch(_){}groqInput.value="";groqInput.placeholder="gsk_…";setLlmStatus(serverLlmReady?"Clave de sesión eliminada. H27 seguirá usando la clave segura del servidor.":"Groq desconectado. H27 responderá con el motor Python local.");status(serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar","active");});
+$("llm-disconnect").addEventListener("click",()=>{try{sessionStorage.removeItem(GROQ_KEY);}catch(_){}groqInput.value="";groqInput.placeholder="gsk_…";setLlmStatus(serverLlmReady?"Clave de sesión eliminada. H27 seguirá usando la clave segura del servidor.":"Groq desconectado. H27 responderá con el motor Python local.");status((serverLlmReady?"Núcleo conectado · Groq GPT-OSS 120B":"Núcleo conectado · IA sin configurar")+(rateLimitDegraded?" · límite local temporal":""),"active");});
 const SYSTEM_PROMPT=`Eres H27, un asistente de inteligencia artificial de alto nivel. Tu motor cognitivo activo es OpenAI GPT-OSS 120B servido por Groq. Un núcleo Python independiente orquesta clasificación de intención, búsqueda web, extracción de afirmaciones, procedencia, detección de contradicciones y señales de confianza.
 
 IDENTIDAD, CONVERSACIÓN Y DEBATE
