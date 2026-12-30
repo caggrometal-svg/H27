@@ -125,6 +125,7 @@ def test_groq_proxy_uses_transient_key_and_pins_model(monkeypatch):
     assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert captured["headers"]["Authorization"].startswith("Bearer gsk_")
     assert captured["body"]["reasoning_effort"] == "high"
+    assert captured["body"]["max_completion_tokens"] == 2048
     assert captured["body"]["include_reasoning"] is False
     assert "gsk_" not in response.text
 
@@ -216,3 +217,18 @@ def test_chat_returns_research_evidence_packet_for_model(monkeypatch):
     assert payload["source_links"][0]["title"] == "DNA and hereditary information"
     assert len(payload["llm_context"]["sources"]) <= 8
     assert len(payload["llm_context"]["claims"]) <= 12
+
+
+def test_groq_proxy_rejects_total_prompt_over_limit():
+    client = TestClient(main.app)
+    response = client.post(
+        "/llm/chat",
+        headers={"X-Groq-API-Key": "gsk_" + "a" * 40},
+        json={"messages": [
+            {"role": "user", "content": "x" * 12000},
+            {"role": "assistant", "content": "y" * 12000},
+            {"role": "user", "content": "z" * 12000},
+            {"role": "assistant", "content": "w" * 12000},
+        ]},
+    )
+    assert response.status_code == 422
