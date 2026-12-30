@@ -20,3 +20,22 @@ def test_mrna_vaccine_claims_remain_relevant_to_dna_question():
         "La vacuna mRNA no modifica el ADN humano.",
         "La vacuna mRNA modifica el ADN humano, dame fuentes",
     )
+
+
+def test_official_adn_definition_is_normalized_without_provider_metadata():
+    from response_generator import generar_respuesta
+
+    url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
+    answer = generar_respuesta(
+        "Qué es el ADN?",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": url, "tipo": "OFICIAL", "title": "Ácido desoxirribonucleico (ADN)"}],
+        [{
+            "texto": "El ácido desoxirribonucleico (ADN) es la molécula que transporta información genética.",
+            "fuente": url,
+        }],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer.startswith("El ADN (ácido desoxirribonucleico)")
