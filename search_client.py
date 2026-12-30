@@ -75,6 +75,13 @@ def _query_terms(query):
     value = unicodedata.normalize("NFKD", str(query or "").lower())
     value = "".join(char for char in value if not unicodedata.combining(char))
     tokens = re.findall(r"[a-z0-9]{3,}", value)
+    if {"tierra", "plana"}.issubset(set(tokens)):
+        return [
+            {"tierra", "earth", "planet"},
+            {"forma", "shape", "spherical", "esferica", "esferoide",
+             "oblate", "spheroid", "geoide", "geoid", "geodesy",
+             "geodesia", "curvature", "curvatura"},
+        ]
     aliases = {
         "buscador": {"buscador", "search", "engine"},
         "servicios": {"servicios", "services"},
