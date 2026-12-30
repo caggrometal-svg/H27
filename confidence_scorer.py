@@ -1,10 +1,11 @@
-"""Scoring transparente con alineación léxica Jaccard; no confunde dominio con evidencia."""
+"""Puntuación de confianza basada en acuerdo verificable e independencia."""
 import logging
-import re
+from urllib.parse import urlparse
 
 from query_builder import construir_query
 
 UMBRAL_ALINEACION = 0.15
+META_CONFIDENCE = 0.5
 _LOG = logging.getLogger("h27.confidence")
 
 
@@ -18,34 +19,21 @@ def _jaccard(a, b):
     return len(ta & tb) / len(union) if union else 0.0
 
 
-def _entidad_ancla(principal, contenido):
-    """Alinea por nombres propios explícitos aunque el título de la fuente sea breve."""
-    nombres = []
-    for token in str(principal or "").split():
-        limpio = token.strip(".,:;!?()[]{}¿¡\"'“”")
-        if len(limpio) >= 4 and limpio[:1].isupper():
-            nombres.append(limpio.casefold())
-    texto = str(contenido or "").casefold()
-    return any(nombre in texto for nombre in nombres)
-
-
-def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
-    """Devuelve score, level y trazabilidad por cada fuente recuperada.
-
-    El texto de cada fuente procede de su título/snippet y de los claims
-    extraídos asociados a su URL. claim_principal debe ser la consulta original.
-    """
-    fuentes = list(fuentes or [])
-    claims = list(claims or [])
-    contradicciones = list(contradicciones or [])
-    total = len(fuentes)
-    if total == 0:
+def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
+                      intent="FACTUAL"):
+    """Calcula confianza FACTUAL; META es fija y no depende de fuentes."""
+    if str(intent or "FACTUAL").upper() == "META":
         return {
-            "score": 0.25, "level": "BAJA", "breakdown": [],
+            "score": META_CONFIDENCE, "level": "MEDIA", "intent": "META",
+            "agreement": None, "independence": None, "breakdown": [],
             "contradicciones_aplicadas": 0, "fuentes_totales": 0,
             "fuentes_alineadas": 0, "fuentes_descartadas": 0,
         }
 
+    fuentes = list(fuentes or [])
+    claims = list(claims or [])
+    contradicciones = list(contradicciones or [])
+    total = len(fuentes)
     principal = claim_principal or (claims[0].get("texto", "") if claims else "")
     claims_por_fuente = {}
     for claim in claims:
@@ -53,72 +41,47 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
         if url:
             claims_por_fuente.setdefault(url, []).append(str(claim.get("texto", "")))
 
-    breakdown = []
-    alineadas = []
-    score = 0.5
-    aportes_bajos = 0
-    pesos_por_url = {f.get("url", ""): float(f.get("peso", 0.0) or 0.0) for f in fuentes}
-
+    breakdown, alineadas, domains = [], [], set()
     for fuente in fuentes:
         url = str(fuente.get("url", ""))
         tipo = str(fuente.get("tipo", "DESCONOCIDA"))
-        peso = float(fuente.get("peso", 0.0) or 0.0)
-        contenido = " ".join(
-            [str(fuente.get("title", "")), str(fuente.get("snippet", ""))]
-            + claims_por_fuente.get(url, [])
-        )
-        j = _jaccard(principal, contenido)
-        alineada_lexica = j > UMBRAL_ALINEACION
-        ancla_entidad = _entidad_ancla(principal, contenido)
-        alineada = alineada_lexica or ancla_entidad
-        aporte = 0.0
-        if alineada:
+        contenido_claims = " ".join(claims_por_fuente.get(url, []))
+        # Una fuente no cuenta como acuerdo si no aporta una afirmación extraída.
+        j = _jaccard(principal, contenido_claims) if contenido_claims else 0.0
+        aligned = bool(contenido_claims and j > UMBRAL_ALINEACION)
+        domain = (urlparse(url).hostname or "").lower()
+        if aligned:
             alineadas.append(fuente)
-            if alineada_lexica:
-                if peso > 0.7:
-                    aporte = 0.15
-                elif 0.5 <= peso <= 0.7:
-                    aporte = 0.10
-                elif 0.3 <= peso < 0.5 and aportes_bajos < 2:
-                    aporte = 0.05
-                    aportes_bajos += 1
-                score += aporte
-                razon = f"alineacion_lexica: jaccard {j:.3f} > {UMBRAL_ALINEACION}"
-            else:
-                razon = "entidad_ancla: coincidencia de nombre propio; sin aporte automático a confianza"
+            if domain:
+                domains.add(domain.removeprefix("www."))
+            reason = f"claim_alineado: jaccard {j:.3f}"
         else:
-            razon = f"sin_alineacion: jaccard {j:.3f} < {UMBRAL_ALINEACION}"
-        _LOG.debug("confidence source=%s weight=%.3f jaccard=%.6f aligned=%s contribution=%.3f", url, peso, j, alineada, aporte)
+            reason = "sin_claim_verificable" if not contenido_claims else f"claim_no_alineado: jaccard {j:.3f}"
         breakdown.append({
-            "fuente": url, "tipo": tipo, "peso": peso,
-            "jaccard": round(j, 3), "aporte": round(aporte, 3),
-            "aplica": aporte > 0.0, "razon": razon,
+            "fuente": url, "tipo": tipo, "jaccard": round(j, 3),
+            "alineada": aligned, "razon": reason,
         })
+        _LOG.debug("confidence source=%s aligned=%s jaccard=%.4f", url, aligned, j)
 
-    contradicciones_aplicadas = 0
-    for contradiccion in contradicciones:
-        if contradiccion.get("tipo") == "temporal_variation":
-            continue
-        urls = {
-            contradiccion.get("fuente_a"),
-            contradiccion.get("fuente_b"),
-            (contradiccion.get("claim_a") or {}).get("fuente"),
-            (contradiccion.get("claim_b") or {}).get("fuente"),
-        }
-        if any(pesos_por_url.get(url, 0.0) > 0.7 for url in urls if url):
-            contradicciones_aplicadas += 1
-    score -= 0.15 * contradicciones_aplicadas
+    agreement = len(alineadas) / total if total else 0.0
+    independence = min(len(domains) / 3, 1.0)
+    score = round(0.7 * agreement + 0.3 * independence, 2)
 
-    if not alineadas:
-        score -= 0.25
-    elif all(f.get("tipo", "DESCONOCIDA") in {"ALTERNATIVA", "DESCONOCIDA"} for f in alineadas):
-        score -= 0.10
+    contradictions_applied = sum(
+        1 for item in contradicciones if item.get("tipo") != "temporal_variation"
+    )
+    if contradictions_applied:
+        # Contradiction presence prevents a high score despite simple alignment.
+        score = round(max(0.0, score - min(0.15 * contradictions_applied, 0.45)), 2)
 
-    score = max(0.0, min(1.0, score))
     level = "BAJA" if score < 0.35 else "MEDIA" if score <= 0.70 else "ALTA"
     return {
-        "score": round(score, 2), "level": level, "breakdown": breakdown,
-        "contradicciones_aplicadas": contradicciones_aplicadas,
+        "score": score, "level": level, "intent": "FACTUAL",
+        "agreement": round(agreement, 3),
+        "independence": round(independence, 3),
+        "breakdown": breakdown,
+        "contradicciones_aplicadas": contradictions_applied,
         "fuentes_totales": total, "fuentes_alineadas": len(alineadas),
         "fuentes_descartadas": total - len(alineadas),
+        "dominios_independientes": len(domains),
     }
