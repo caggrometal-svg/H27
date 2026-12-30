@@ -104,3 +104,47 @@ def test_relevance_filter_does_not_accept_unrelated_onion_url():
     ]
     filtered = _filter_relevant(rows, "ahmia buscador servicios onion")
     assert [row["url"] for row in filtered] == ["https://ahmia.fi/"]
+
+
+def test_short_spanish_query_matches_english_search_results():
+    rows = [{
+        "title": "Flat Earth: why the planet is not flat",
+        "url": "https://example.org/flat-earth",
+        "snippet": "Evidence about the shape of Earth.",
+    }]
+    filtered = _filter_relevant(rows, "la tierra es plana")
+    assert filtered == rows
+
+
+def test_expanded_query_retries_exact_user_wording(monkeypatch):
+    import asyncio
+    import search_client
+
+    base_query = "la tierra es plana"
+    expected = _norm([{
+        "title": "Flat Earth: evidence about our planet",
+        "url": "https://example.org/earth",
+        "snippet": "Scientific evidence shows Earth is not flat.",
+    }])
+
+    async def clawifi(_query):
+        return []
+
+    async def webrouter(query):
+        return expected if query == base_query else []
+
+    async def public(_query):
+        return [], "none"
+
+    monkeypatch.setattr(search_client, "_clawifi", clawifi)
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+
+    rows, provider, _errors = asyncio.run(
+        search_client._buscar_una(
+            base_query + " sitio oficial documentación fuente primaria",
+            base_query,
+        )
+    )
+    assert rows == expected
+    assert provider == "WebRouter"
