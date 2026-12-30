@@ -571,12 +571,14 @@ async def buscar(query):
         searches = [
             "vacunas ARNm ADN humano mecanismo núcleo citoplasma estudios primarios datos resultados negativos críticas metodológicas",
             "mRNA vaccines human DNA mechanism nucleus cytoplasm primary research independent replication methodological critiques",
+            "vacunas ARNm ADN efectos adversos estudios independientes documentos críticos evidencia contraria",
         ]
     elif re.search(r"\b(adn|dna)\b", query, re.I):
         relevance_query = query + " ácido desoxirribonucleico DNA genética"
         searches = [
             "ADN ácido desoxirribonucleico definición estructura genética documentos científicos",
             "DNA deoxyribonucleic acid definition molecular structure genetics primary research",
+            "ADN origen información genética evidencia científica hipótesis alternativas revisión crítica",
         ]
     elif re.search(r"\btierra\s+plana\b", query, re.I):
         relevance_query = (
@@ -585,11 +587,13 @@ async def buscar(query):
         searches = [
             "forma Tierra mediciones geodésicas esferoide oblato geoide datos gravimétricos",
             "Earth shape geodesy measurements oblate spheroid geoid gravity datasets independent research",
+            "forma Tierra modelos alternativos mediciones independientes datos geodésicos análisis crítico",
         ]
     else:
         searches = [
             query + " sitio oficial documentación fuente primaria",
             query + " análisis independiente crítica experiencia usuarios",
+            query + " archivos históricos datos originales hipótesis alternativa evidencia contraria",
         ]
     outcomes = await asyncio.gather(
         _buscar_una(searches[0], relevance_query),
@@ -618,7 +622,7 @@ async def buscar(query):
 
     if tor_task is not None:
         try:
-            # Tor runs alongside conventional search; its 18-second budget starts
+            # Tor runs alongside conventional search; its 26-second budget starts
             # at query time, not after the public search providers have finished.
             tor_result = await tor_task
         except asyncio.TimeoutError:
