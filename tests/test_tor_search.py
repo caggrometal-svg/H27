@@ -71,3 +71,48 @@ def test_disabled_tor_does_not_open_a_proxy(monkeypatch):
     result = asyncio.run(buscar_tor("test"))
     assert result["status"] == "disabled"
     assert result["results"] == []
+
+def test_dual_search_keeps_normal_results_when_tor_fails(monkeypatch):
+    import asyncio
+    import search_client
+
+    async def normal(_query):
+        return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
+                "DuckDuckGo", [])
+
+    async def tor(_query):
+        return {"status": "unavailable", "provider": "Ahmia/Tor", "results": []}
+
+    monkeypatch.setattr(search_client, "_buscar_una", normal)
+    monkeypatch.setattr(search_client, "buscar_tor", tor)
+    monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
+
+    result = asyncio.run(search_client.buscar("test query"))
+    assert result["status"] == "ok"
+    assert result["results"][0]["url"] == "https://example.org"
+    assert result["tor_status"] == "unavailable"
+
+
+def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
+    import asyncio
+    import search_client
+
+    async def normal(_query):
+        return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
+                "DuckDuckGo", [])
+
+    async def tor(_query):
+        return {
+            "status": "ok", "provider": "Ahmia/Tor",
+            "results": [{"title": "Onion", "url": "http://abc123.onion/", "snippet": "onion"}],
+        }
+
+    monkeypatch.setattr(search_client, "_buscar_una", normal)
+    monkeypatch.setattr(search_client, "buscar_tor", tor)
+    monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
+
+    result = asyncio.run(search_client.buscar("test query"))
+    urls = {item["url"] for item in result["results"]}
+    assert "https://example.org" in urls
+    assert "http://abc123.onion/" in urls
+    assert "Ahmia/Tor" in result["provider"]
