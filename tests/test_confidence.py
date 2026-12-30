@@ -70,7 +70,7 @@ def test_breakdown_reflects_every_source_and_schema():
     )
     assert len(result["breakdown"]) == 5
     assert set(result["breakdown"][0]) == {
-        "fuente", "tipo", "jaccard", "alineada", "razon"
+        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "alineada", "razon"
     }
 
 
