@@ -71,10 +71,6 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
     contradictions_applied = sum(
         1 for item in contradicciones if item.get("tipo") != "temporal_variation"
     )
-    if contradictions_applied:
-        # Contradiction presence prevents a high score despite simple alignment.
-        score = round(max(0.0, score - min(0.15 * contradictions_applied, 0.45)), 2)
-
     level = "BAJA" if score < 0.35 else "MEDIA" if score <= 0.70 else "ALTA"
     return {
         "score": score, "level": level, "intent": "FACTUAL",
