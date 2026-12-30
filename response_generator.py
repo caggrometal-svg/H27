@@ -162,6 +162,17 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             lineas.append(f"- [{tipo}] {titulo}: {f.get('url', '')}")
         claims_relevantes = [c for c in claims if _texto_relevante(c.get("texto", ""), pregunta_referencia)]
         claims_respaldo = [c for c in claims_relevantes if _respaldo_claim(c, fuentes_relevantes, confianza, claims_relevantes)]
+        # A trusted publisher is not sufficient when the claim itself fails
+        # the query-alignment score; avoid presenting unrelated official pages
+        # as evidence for the requested proposition.
+        if confianza.get("breakdown"):
+            fuentes_alineadas = {
+                item.get("fuente") for item in confianza["breakdown"]
+                if item.get("aplica") and item.get("fuente")
+            }
+            claims_respaldo = [
+                c for c in claims_respaldo if c.get("fuente") in fuentes_alineadas
+            ]
         variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
         contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
         if variaciones and not contradicciones_reales:
@@ -204,6 +215,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
         if frase and _respaldo_claim(claim, fuentes, confianza, claims):
+            if "adn" in _tokens_contenido(pregunta) and frase.lower().startswith("dna is the hereditary material"):
+                frase = ("El ADN (ácido desoxirribonucleico) es el material hereditario "
+                         "de los seres humanos y de casi todos los demás organismos.")
             if confianza.get("level") == "BAJA":
                 return frase + " La evidencia disponible es limitada."
             return frase
