@@ -237,12 +237,13 @@ def test_clawifi_http_error_log_includes_stage_and_status(capsys):
         request=httpx.Request("POST", "https://api.clawifi.dev/mcp"),
     )
     with pytest.raises(httpx.HTTPStatusError):
-        search_client._clawifi_raise_for_status(response, "tools_call", time.monotonic())
+        search_client._clawifi_raise_for_status(response, "tools_call", time.monotonic(), auth_header_sent=True)
 
     logged = capsys.readouterr().out
     assert '"provider": "Clawifi"' in logged
     assert '"stage": "tools_call"' in logged
     assert '"http_status": 429' in logged
+    assert '"authorization_header_sent": true' in logged
 
 
 def test_adn_relevance_requires_molecular_context():
@@ -408,3 +409,36 @@ def test_chat_discards_unrelated_ahmia_onion_results(monkeypatch):
         if ".onion" in row["url"]
     ]
     assert onion_urls == ["http://securityresearch123.onion/"]
+
+
+def test_clawifi_401_falls_back_without_retrying_auth_failure(monkeypatch):
+    import asyncio
+    import httpx
+    import search_client
+
+    calls = {"clawifi": 0, "fallback": 0}
+
+    async def clawifi(_query):
+        calls["clawifi"] += 1
+        request = httpx.Request("POST", "https://api.clawifi.dev/mcp")
+        response = httpx.Response(401, request=request)
+        raise httpx.HTTPStatusError("unauthorized", request=request, response=response)
+
+    async def webrouter(_query):
+        return [{"title": "Fallback result", "url": "https://fallback.example/result",
+                 "snippet": "Relevant result"}]
+
+    async def public(_query):
+        calls["fallback"] += 1
+        return [], "none"
+
+    monkeypatch.setattr(search_client, "_clawifi", clawifi)
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+
+    rows, provider, errors = asyncio.run(search_client._buscar_una("relevant query"))
+    assert rows and rows[0]["url"] == "https://fallback.example/result"
+    assert provider == "WebRouter"
+    assert calls["clawifi"] == 1
+    assert calls["fallback"] == 1
+    assert errors == ["Clawifi: HTTPStatusError"]

@@ -109,3 +109,20 @@ def test_chat_exposes_onion_sources_even_after_eight_conventional_sources(monkey
     assert response.status_code == 200
     urls = [source["url"] for source in response.json()["source_links"]]
     assert "http://securitytest123.onion/" in urls
+
+
+def test_chat_always_returns_numeric_confidence(monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
+    response = TestClient(main.app).post("/chat", json={"message": "Hola"})
+    assert response.status_code == 200
+    confidence = response.json()["confidence"]
+    assert isinstance(confidence, (int, float))
+    assert 0.0 <= confidence <= 1.0
+    assert response.json()["confidence_details"]["score"] == confidence

@@ -123,7 +123,7 @@ form.addEventListener("submit",async e=>{
    catch(err){llmStatus="fallback";setLlmStatus(err.message,"error");}
   }
   data.llm_status=llmStatus;
-  append("assistant",answer,data.source_links||data.sources||[],data.confidence||null,data);history.push({role:"assistant",content:answer});save();
+  append("assistant",answer,data.source_links||data.sources||[],data.confidence_details||data.confidence||null,data);history.push({role:"assistant",content:answer});save();
   const tor=data.tor_status||"disabled";const searchLabel=llmStatus==="ok"?"H27 IA · GPT-OSS 120B":llmStatus==="fallback"?"H27 local · Groq no disponible":!key?"H27 local · IA sin configurar":data.research_status==="unavailable"?"Búsqueda no disponible":tor==="ok"?"Internet + Tor · Ahmia consultado":tor==="empty"?"Internet activo · Tor conectado; sin coincidencias":tor==="unavailable"?"Internet activo · Tor no verificado":"Núcleo Python conectado";
   status(searchLabel,llmStatus==="fallback"?"error":"active");
  }catch(err){const msg="No pude completar la consulta. "+(err.message||"Error de conexión.")+" La consulta no se dio por realizada.";append("assistant",msg);history.push({role:"assistant",content:msg});save();status("Conexión interrumpida","error");}
