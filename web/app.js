@@ -104,11 +104,15 @@ function buildModelMessages(message,priorHistory,evidence){
   research_status:String(evidence.research_status||"").slice(0,40),
   research_provider:String(evidence.research_provider||"").slice(0,100),
   tor_status:String(evidence.tor_status||"").slice(0,40),
+  tor_indexed_url_count:Number(evidence.tor_indexed_url_count)||0,
+  tor_rejected_url_count:Number(evidence.tor_rejected_url_count)||0,
+  tor_query_error_count:Number(evidence.tor_query_error_count)||0,
   query:String(evidence.query||"").slice(0,600),
   sources:(evidence.sources||[]).slice(0,5).map(x=>({
    title:String(x.title||"").slice(0,180),
    url:String(x.url||"").slice(0,1200),
    type:String(x.tipo||"").slice(0,40),
+   page_status:String(x.page_status||"not_read").slice(0,40),
    snippet:String(x.snippet||"").slice(0,650)
   })),
   claims:(evidence.claims||[]).slice(0,6).map(x=>({
