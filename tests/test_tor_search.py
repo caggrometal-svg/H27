@@ -104,7 +104,7 @@ def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
     async def tor(_query):
         return {
             "status": "ok", "provider": "Ahmia/Tor",
-            "results": [{"title": "Onion", "url": "http://abc123.onion/", "snippet": "onion"}],
+            "results": [{"title": "Test Onion Services", "url": "http://abc123.onion/", "snippet": "A test onion service index."}],
         }
 
     monkeypatch.setattr(search_client, "_buscar_una", normal)
