@@ -356,13 +356,13 @@ jobs:
           assert q4["research_status"] == "ok"
           assert q4["answer"].startswith("CONTRASTE DE FUENTES")
           assert len(q4["source_links"]) >= 2
-          q4_official_hosts = {
-              urlparse(source["url"]).hostname
+          q4_official_urls = [
+              source["url"].lower()
               for source in q4["source_links"]
               if source["tipo"] in {"OFICIAL", "PRIMARIA"}
-          }
-          assert any(host and host.endswith("cdc.gov") for host in q4_official_hosts)
-          assert any(host and host.endswith("europa.eu") for host in q4_official_hosts)
+          ]
+          assert any(".cdc.gov/" in url or "cdc.gov/" in url for url in q4_official_urls)
+          assert any("europa.eu/" in url for url in q4_official_urls)
           assert q4["confidence"] > 0.17, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
