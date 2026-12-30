@@ -18,7 +18,7 @@ DEFAULT_AHMIA_ONION = (
 )
 USER_AGENT = "H27/2.3 (Tor research client)"
 DEFAULT_TOR_SOCKS_URL = "socks5h://127.0.0.1:19050"
-TIMEOUT = httpx.Timeout(20.0, connect=10.0)
+TIMEOUT = httpx.Timeout(3.5, connect=1.5, read=3.0, write=2.0, pool=1.5)
 
 
 def _audit_log(http_status=None, form_token_detected=False,
@@ -243,9 +243,7 @@ async def buscar_tor(query):
     lowered = query.lower()
     if any(term in lowered for term in ("seguridad", "ciberseguridad", "informatica")):
         query_variants.extend([
-            "security", "cybersecurity", "information security", "infosec",
-            "computer security", "network security", "penetration testing",
-            "vulnerability research",
+            "cybersecurity", "information security", "vulnerability research",
         ])
     query_variants = list(dict.fromkeys(q for q in query_variants if q))
     try:
@@ -313,31 +311,49 @@ async def buscar_tor(query):
             combined_rows = []
             attempts_used = 0
             query_used = ""
+            query_succeeded = False
+            query_errors = []
             for search_query in query_variants:
                 attempts_used += 1
                 _audit_log(query_exact=search_query, socks_status=socks_status,
                            status="query_sent", query_attempts=attempts_used)
-                response = await client.get(
-                    base + "/search/",
-                    params={"q": search_query, token_parser.token_name: token_parser.token_value},
-                )
-                http_status = response.status_code
-                response.raise_for_status()
-                parser = _AhmiaParser()
-                parser.feed(response.text)
-                result_markup_detected = result_markup_detected or parser.result_markup_detected
-                combined_rows.extend(parser.rows)
-                # No detenerse por un resultado cualquiera: se consultan todas
-                # las variantes para que la relevancia se decida después.
-                query_used = search_query
+                try:
+                    response = await client.get(
+                        base + "/search/",
+                        params={"q": search_query, token_parser.token_name: token_parser.token_value},
+                    )
+                    http_status = response.status_code
+                    response.raise_for_status()
+                    parser = _AhmiaParser()
+                    parser.feed(response.text)
+                    result_markup_detected = result_markup_detected or parser.result_markup_detected
+                    combined_rows.extend(parser.rows)
+                    query_used = search_query
+                    query_succeeded = True
+                except (httpx.HTTPError, asyncio.TimeoutError) as exc:
+                    query_errors.append(type(exc).__name__)
+                    _audit_log(
+                        http_status=http_status,
+                        form_token_detected=token_detected,
+                        result_markup_detected=result_markup_detected,
+                        onion_url_count=len(combined_rows),
+                        query_attempts=attempts_used,
+                        query_exact=search_query,
+                        socks_status=socks_status,
+                        status="query_error",
+                        error=type(exc).__name__,
+                    )
+                    continue
 
         results = _normalise_onion_results(combined_rows)
         if results:
             status, error = "ok", None
-        elif result_markup_detected:
+        elif query_succeeded and result_markup_detected:
             status, error = "empty", None
-        else:
+        elif query_succeeded:
             status, error = "unavailable", "ahmia_search_markup_unrecognized"
+        else:
+            status, error = "unavailable", "ahmia_all_queries_failed"
         _audit_log(
             http_status=http_status,
             form_token_detected=token_detected,
@@ -356,6 +372,7 @@ async def buscar_tor(query):
             "onion_url_count": len(results), "query_attempts": attempts_used,
             "query_used": query_used,
             "query_exact": query_used,
+            "query_error_count": len(query_errors),
             "socks_status": socks_status,
         }
         if error:
