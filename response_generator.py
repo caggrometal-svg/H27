@@ -148,7 +148,7 @@ def _es_consulta_vacuna_mrna_adn(pregunta):
     return bool({"mrna", "arnm", "rnam"} & tokens) and bool({"adn", "dna"} & tokens)
 
 
-def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
+def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     """Conclusión directa solo si CDC aporta evidencia explícita sobre ADN y núcleo."""
     if not _es_consulta_vacuna_mrna_adn(pregunta):
         return None
@@ -268,7 +268,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if resultados.get("status") != "ok":
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
-    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes)
+    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
     sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
