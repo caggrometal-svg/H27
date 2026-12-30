@@ -27,7 +27,7 @@ from claim_extractor import extraer_claims
 from contradiction_detector import detectar_contradicciones, detectar_variaciones_temporales
 from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
-from page_reader import enrich_pages
+from page_reader import enrich_all_pages
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="H27 — IA híbrida", version="3.0.0",
@@ -336,7 +336,7 @@ async def chat(request: ChatRequest):
         if resultado.get("results"):
             try:
                 resultado["results"] = await asyncio.wait_for(
-                    enrich_pages(resultado["results"], limit=4), timeout=8.0
+                    enrich_all_pages(resultado["results"], public_limit=4, onion_limit=2), timeout=8.0
                 )
             except Exception as exc:
                 print(json.dumps({
