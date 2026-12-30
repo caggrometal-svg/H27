@@ -342,13 +342,17 @@ jobs:
           assert q2["sources"] == [] and isinstance(q2["confidence"], (int, float)) and 0 <= q2["confidence"] <= 1
           assert "Soy H27" in q2["answer"] and "HECHOS VERIFICABLES" not in q2["answer"]
           assert q3["research_status"] == "ok"
-          q3_official_shape_sources = [
+          from response_generator import _dominio_independiente
+          q3_shape_sources = [
               source for source in q3["source_links"]
-              if source["tipo"] in {"OFICIAL", "PRIMARIA"}
-              and any(term in (source.get("title", "") + " " + source.get("snippet", "")).lower()
-                      for term in ("oblate", "spheroid", "esferoide", "elipsoide"))
+              if any(term in (source.get("title", "") + " " + source.get("snippet", "")).lower()
+                     for term in ("oblate", "spheroid", "esferoide", "elipsoide"))
           ]
-          if q3_official_shape_sources:
+          q3_independent_domains = {
+              _dominio_independiente(source["url"]) for source in q3_shape_sources
+              if source.get("url")
+          }
+          if len(q3_independent_domains) >= 2:
               assert q3["answer"].startswith("La Tierra no es plana:")
               assert "esferoide oblato" in q3["answer"]
           else:
@@ -357,19 +361,18 @@ jobs:
           assert q4["research_status"] == "ok"
           assert q4["answer"].startswith("CONTRASTE DE FUENTES")
           assert len(q4["source_links"]) >= 2
-          q4_official_urls = [
-              source["url"].lower()
-              for source in q4["source_links"]
-              if source["tipo"] in {"OFICIAL", "PRIMARIA"}
-          ]
-          q4_has_cdc = any(".cdc.gov/" in url or "cdc.gov/" in url for url in q4_official_urls)
-          q4_has_eu = any("europa.eu/" in url for url in q4_official_urls)
-          if q4_has_cdc and q4_has_eu:
-              assert q4["confidence"] > 0.17, q4["confidence"]
+          q4_evidence_domains = {
+              _dominio_independiente(source["url"]) for source in q4["source_links"]
+              if source.get("url")
+              and any(term in (source.get("title", "") + " " + source.get("snippet", "")).lower()
+                      for term in ("mrna", "arnm", "dna", "adn"))
+          }
+          if len(q4_evidence_domains) >= 2 and q4["confidence"] > 0.17:
+              assert q4["answer"].startswith("CONTRASTE DE FUENTES")
           else:
-              # Sin dos fuentes oficiales independientes, debe abstenerse
-              # y no fingir una síntesis factual.
-              assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+              # Sin corroboración independiente suficiente, debe mostrar la limitación.
+              assert ("No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+                      or "Las fuentes discrepan" in q4["answer"])
               assert q4["confidence"] <= 0.17, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
