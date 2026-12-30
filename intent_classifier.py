@@ -81,7 +81,7 @@ def tipo_meta(texto):
     """Devuelve el subtipo META o None; no clasifica preguntas temáticas."""
     t = re.sub(r"\s+", " ", _normalizar(texto)).strip()
     for categoria, patrones in _META_PATTERNS.items():
-        if any(re.fullmatch(patron, t) for patron in patrones):
+        if any(re.match(patron, t) for patron in patrones):
             return categoria
     return None
 
