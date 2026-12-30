@@ -55,6 +55,20 @@ def _clean_ahmia_query(query):
     return " ".join(word for word in words if word not in _STOPWORDS)
 
 
+async def log_tor_startup_status():
+    if not tor_enabled():
+        status = "disabled"
+    else:
+        proxy = os.getenv("H27_TOR_SOCKS_URL", DEFAULT_TOR_SOCKS_URL).strip()
+        status = await _probe_socks(proxy)
+    print(json.dumps({
+        "event": "tor_startup_status",
+        "enabled": tor_enabled(),
+        "socks_status": status,
+    }), flush=True)
+    return status
+
+
 async def _probe_socks(proxy):
     parsed = urlparse(proxy)
     host = parsed.hostname or "127.0.0.1"
@@ -252,9 +266,11 @@ async def buscar_tor(query):
                status="connecting" if socks_status == "active" else "unavailable",
                error=None if socks_status == "active" else "tor_socks_unreachable")
     if socks_status != "active":
+        socks_error = ("tor_socks_unreachable" if socks_status == "unreachable"
+                       else "tor_socks_invalid_handshake")
         return {
             "status": "unavailable", "provider": "Ahmia/Tor", "results": [],
-            "error": "tor_socks_unreachable", "http_status": None,
+            "error": socks_error, "http_status": None,
             "form_token_detected": False, "result_markup_detected": False,
             "onion_url_count": 0, "query_attempts": 0,
         }
