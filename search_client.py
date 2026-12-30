@@ -282,11 +282,11 @@ class _DuckDuckGoParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
-        if tag == "a" and "result__a" in classes:
+        if tag == "a" and classes.intersection({"result__a", "result-link"}):
             self.current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
             self.results.append(self.current)
             self.capture = "title"
-        elif self.current is not None and "result__snippet" in classes:
+        elif self.current is not None and classes.intersection({"result__snippet", "result-snippet"}):
             self.capture = "snippet"
 
     def handle_endtag(self, tag):
@@ -301,17 +301,25 @@ class _DuckDuckGoParser(HTMLParser):
 
 
 async def _duckduckgo(query, client):
+    endpoints = (
+        "https://html.duckduckgo.com/html/",
+        "https://lite.duckduckgo.com/lite/",
+    )
     for attempt in range(3):
         started = time.monotonic()
+        url = endpoints[min(attempt, len(endpoints) - 1)]
         try:
             response = await client.get(
-                "https://html.duckduckgo.com/html/",
+                url,
                 params={"q": query},
                 headers={"User-Agent": USER_AGENT},
             )
             if response.status_code == 202:
-                _provider_log("DuckDuckGo", started, [], "retry_202",
-                               extra={"http_status": response.status_code, "attempt": attempt + 1})
+                _provider_log(
+                    "DuckDuckGo", started, [], "retry_202",
+                    extra={"http_status": response.status_code, "attempt": attempt + 1,
+                           "endpoint": url},
+                )
                 if attempt == 2:
                     raise httpx.HTTPStatusError(
                         "DuckDuckGo returned HTTP 202 after three attempts",
@@ -323,16 +331,25 @@ async def _duckduckgo(query, client):
             parser = _DuckDuckGoParser()
             parser.feed(response.text)
             rows = _norm(parser.results)
-            _provider_log("DuckDuckGo", started, rows, "ok",
-                           extra={"http_status": response.status_code, "attempt": attempt + 1})
+            _provider_log(
+                "DuckDuckGo", started, rows, "ok",
+                extra={"http_status": response.status_code, "attempt": attempt + 1,
+                       "endpoint": url},
+            )
             return rows
         except (httpx.TimeoutException, httpx.TransportError) as exc:
-            _provider_log("DuckDuckGo", started, [], "retry_error", type(exc).__name__)
+            _provider_log(
+                "DuckDuckGo", started, [], "retry_error", type(exc).__name__,
+                extra={"attempt": attempt + 1, "endpoint": url},
+            )
             if attempt == 2:
                 raise
             await asyncio.sleep(0.5 * (2 ** attempt))
         except Exception as exc:
-            _provider_log("DuckDuckGo", started, [], "error", type(exc).__name__)
+            _provider_log(
+                "DuckDuckGo", started, [], "error", type(exc).__name__,
+                extra={"attempt": attempt + 1, "endpoint": url},
+            )
             raise
     return []
 
@@ -380,18 +397,21 @@ async def _public_fallback(query):
     return _norm(combined), "+".join(providers) or "none"
 
 
-async def _buscar_una(query, relevance_query=None, clawifi_fn=None):
+async def _buscar_una(query, relevance_query=None, clawifi_fn=None, skip_clawifi=False):
     relevance_query = relevance_query or query
     errors = []
-    clawifi_call = clawifi_fn or _clawifi
-    try:
-        results = await asyncio.wait_for(_observed("Clawifi", clawifi_call(query)), timeout=14)
-        results = _filter_relevant(results, relevance_query)
-        if results:
-            return results, "Clawifi", errors
-        errors.append("Clawifi: sin resultados pertinentes")
-    except Exception as exc:
-        errors.append("Clawifi: " + type(exc).__name__)
+    if not skip_clawifi:
+        clawifi_call = clawifi_fn or _clawifi
+        try:
+            results = await asyncio.wait_for(
+                _observed("Clawifi", clawifi_call(query)), timeout=14
+            )
+            results = _filter_relevant(results, relevance_query)
+            if results:
+                return results, "Clawifi", errors
+            errors.append("Clawifi: sin resultados pertinentes")
+        except Exception as exc:
+            errors.append("Clawifi: " + type(exc).__name__)
 
     async def collect(search_query):
         outcomes = await asyncio.gather(
@@ -452,8 +472,11 @@ async def buscar(query):
             query + " sitio oficial documentación fuente primaria",
             query + " análisis independiente crítica experiencia usuarios",
         ]
-    outcomes = await asyncio.gather(*(_buscar_una(q, relevance_query) for q in searches),
-                                    return_exceptions=True)
+    outcomes = await asyncio.gather(
+        _buscar_una(searches[0], relevance_query),
+        *(_buscar_una(q, relevance_query, skip_clawifi=True) for q in searches[1:]),
+        return_exceptions=True,
+    )
     combined, seen, providers, errors = [], set(), [], []
     for outcome in outcomes:
         if isinstance(outcome, Exception):
@@ -461,8 +484,10 @@ async def buscar(query):
             continue
         rows, provider, failures = outcome
         errors.extend(failures)
-        if provider != "none" and provider not in providers:
-            providers.append(provider)
+        if provider != "none":
+            for provider_name in provider.split("+"):
+                if provider_name and provider_name not in providers:
+                    providers.append(provider_name)
         for row in rows:
             key = row["url"].rstrip("/").lower()
             if key in seen:

@@ -5,6 +5,7 @@ def extraer_claims(snippet,fuente):
  url=fuente.get("url","") if isinstance(fuente,dict) else str(fuente); out=[]
  cleaned = re.sub(r"(?m)^\s*[A-Za-z0-9_-]+_hero\s*$", "", str(snippet or ""))
  cleaned = re.sub(r"(?m)^\s*#{1,6}\s*.*$", "", cleaned)
+ cleaned = re.sub(r"(?mi)^\s*updated:\s*.*$", "", cleaned)
  cleaned = re.sub(r"\n{2,}", " ", cleaned).strip()
  for s in re.split(r"(?<=[.!?])\s+",cleaned):
   s=s.strip()
