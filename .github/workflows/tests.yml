@@ -358,6 +358,7 @@ jobs:
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
           assert q5["answer"].startswith("El ADN (ácido desoxirribonucleico)")
+          assert q5["confidence"] > 0.17, q5["confidence"]
           assert q6["intent"] == "META" and "Soy H27" in q6["answer"] and q6["sources"] == []
           assert q7["intent"] == "SALUDO" and q7["answer"] == "Hola. ¿Qué quieres revisar?"
           assert q8["intent"] == "META" and q8["research_status"] == "skipped"

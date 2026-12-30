@@ -496,4 +496,4 @@ def test_tor_filter_rejects_generic_security_mentions_and_keeps_specific_infosec
     assert [row["url"] for row in accepted] == ["http://cyber123.onion/"]
     log = capsys.readouterr().out
     assert '"discarded": 3' in log
-    assert "insufficient_security_context" in log
+    assert "missing_infosec_context" in log

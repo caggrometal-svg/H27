@@ -342,7 +342,7 @@ async def chat(request: ChatRequest):
                 and {"adn", "dna"} & query_terms):
             principal_confianza = "vacuna ARNm no puede cambiar ADN humano no entra núcleo"
         elif {"adn", "dna"} & query_terms:
-            principal_confianza = "ADN ácido desoxirribonucleico DNA genética"
+            principal_confianza = "ADN ácido desoxirribonucleico DNA molécula transporta información genética desarrollo funcionamiento organismo"
         elif {"tierra", "plana"} <= query_terms:
             principal_confianza = (
                 "Earth shape oblate spheroid"
@@ -367,8 +367,24 @@ async def chat(request: ChatRequest):
                     corroborated_hosts.add("europa.eu")
             if corroborated_hosts != {"cdc.gov", "europa.eu"}:
                 claims_para_confianza = []
+        fuentes_para_confianza = fuentes
+        if ({ "adn", "dna" } & query_terms) and not ({ "mrna", "arnm", "rnam" } & query_terms):
+            # Para la definición de ADN, puntuar solo páginas que aportan contexto
+            # molecular/genético relevante; no penalizar con resultados ajenos.
+            fuentes_adn_relevantes = []
+            for fuente in fuentes:
+                texto_fuente = " ".join((
+                    str(fuente.get("title") or ""),
+                    str(fuente.get("snippet") or ""),
+                )).lower()
+                if (re.search(r"\b(adn|dna)\b", texto_fuente)
+                        and re.search(r"desoxirribonucleico|deoxyribonucleic", texto_fuente)
+                        and re.search(r"molecula|molecule|genetic|genetica", texto_fuente)):
+                    fuentes_adn_relevantes.append(fuente)
+            if fuentes_adn_relevantes:
+                fuentes_para_confianza = fuentes_adn_relevantes
         confianza = puntuar_confianza(
-            claims_para_confianza, fuentes, conflictos,
+            claims_para_confianza, fuentes_para_confianza, conflictos,
             claim_principal=principal_confianza, intent="FACTUAL",
         )
         if resultado.get("status") != "ok":

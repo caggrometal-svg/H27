@@ -242,7 +242,11 @@ async def buscar_tor(query):
     query_variants = [query] if query else []
     lowered = query.lower()
     if any(term in lowered for term in ("seguridad", "ciberseguridad", "informatica")):
-        query_variants.extend(["security", "cybersecurity", "information security", "infosec"])
+        query_variants.extend([
+            "security", "cybersecurity", "information security", "infosec",
+            "computer security", "network security", "penetration testing",
+            "vulnerability research",
+        ])
     query_variants = list(dict.fromkeys(q for q in query_variants if q))
     try:
         parsed_proxy = urlparse(proxy)
