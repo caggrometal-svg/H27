@@ -244,7 +244,8 @@ async def chat(request: ChatRequest):
     return {
         "status": "ok", "intent": intent, "answer": respuesta,
         "query": contexto_llm["query"],
-        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes_publicas] if fuentes else []),
+        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes_publicas] if mostrar_fuentes else []),
+        "source_links": fuentes_publicas,
         "claims": claims[:16] if mostrar_fuentes else [],
         "contradictions": conflictos[:8] if mostrar_fuentes else [],
         "confidence": confianza if mostrar_fuentes else None,
