@@ -15,6 +15,7 @@ import httpx
 
 from intent_classifier import classify_intent
 from query_builder import construir_query
+import search_client
 from search_client import buscar
 from source_classifier import clasificar_url
 from claim_extractor import extraer_claims
