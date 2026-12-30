@@ -21,7 +21,7 @@ _META_PATTERNS = {
         r"que sabes hacer|que eres capaz de hacer|cual es tu funcion|cual es tu proposito|cuales son tus capacidades|"
         r"que capacidades tienes|tus capacidades|cuales son tus cualidades|"
         r"que cualidades tienes|tus cualidades|que habilidades tienes|"
-        r"tus habilidades|tus fortalezas|en que eres bueno|"
+        r"tus habilidades|tus fortalezas|en que eres bueno|tienes memoria|"
         r"what do you do|how do you work)$",
     ),
     "LIMITES": (
