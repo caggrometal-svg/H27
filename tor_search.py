@@ -243,7 +243,7 @@ async def buscar_tor(query):
     lowered = query.lower()
     if any(term in lowered for term in ("seguridad", "ciberseguridad", "informatica")):
         query_variants.extend([
-            "cybersecurity", "information security", "vulnerability research",
+            "security", "cybersecurity", "vulnerability research",
         ])
     query_variants = list(dict.fromkeys(q for q in query_variants if q))
     try:
