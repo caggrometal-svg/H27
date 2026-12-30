@@ -92,3 +92,28 @@ def test_groq_status_classifier_never_retries_credentials():
             pass
         else:
             raise AssertionError(f"{status} must not be retried")
+
+
+
+def test_groq_exhausts_three_retryable_attempts_with_controlled_error(monkeypatch):
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
+    fake = FakeClient([FakeResponse(503), FakeResponse(503), FakeResponse(503)])
+    monkeypatch.setattr(main.httpx, "AsyncClient", lambda **kwargs: fake)
+
+    async def no_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(main.asyncio, "sleep", no_sleep)
+    from fastapi.testclient import TestClient
+    response = TestClient(main.app).post(
+        "/llm/chat",
+        headers={"X-Groq-API-Key": "gsk_" + "c" * 32},
+        json={"messages": [{"role": "user", "content": "Prueba"}]},
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"]["error"] == "provider_unavailable"
+    assert fake.calls == 3
