@@ -344,6 +344,12 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     # A trusted domain cannot make an unrelated claim answer the user's question.
     claims_originales = claims
     claims = [c for c in claims_originales if _texto_relevante(c.get("texto", ""), pregunta)]
+    if confianza.get("breakdown"):
+        aligned_sources = {
+            item.get("fuente") for item in confianza["breakdown"]
+            if item.get("aplica") and item.get("fuente")
+        }
+        claims = [c for c in claims if c.get("fuente") in aligned_sources]
     if not claims:
         if len(_tokens_contenido(pregunta)) >= 2:
             return RESPUESTA_NO_VERIFICABLE
