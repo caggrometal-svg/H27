@@ -19,6 +19,8 @@ MAX_TEXT = 6000
 MAX_REDIRECTS = 2
 ALLOWED_CONTENT_TYPES = {
     "text/html", "application/xhtml+xml", "text/plain",
+    "application/json", "application/ld+json", "text/json",
+    "text/csv", "application/csv",
 }
 
 
@@ -159,7 +161,7 @@ async def read_page(url, client=None):
                 encoding = response.encoding or "utf-8"
                 body = bytes(raw).decode(encoding, errors="replace")
                 final_url = str(response.url)
-            if content_type == "text/plain":
+            if content_type in {"text/plain", "application/json", "application/ld+json", "text/json", "text/csv", "application/csv"}:
                 title, text = "", " ".join(body.split())[:MAX_TEXT]
             else:
                 parser = _PageTextParser()
