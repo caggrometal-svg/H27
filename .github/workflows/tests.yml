@@ -203,61 +203,54 @@ jobs:
           test "$code" = "400"
           ! grep -qi "^access-control-allow-origin:" /tmp/cors.headers
 
-      - name: Verify 20 requests per minute on POST chat
+      - name: Verify 50 requests per UTC day on POST chat
         shell: bash
+        env:
+          TEST_IP: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          echo "Wait for any previous validation window to expire"
-          sleep 65
           python - <<'PY'
           import http.client
           import json
-          import time
+          import os
 
           conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
           headers = {
               "Content-Type": "application/json",
-              "X-Forwarded-For": "198.51.100.77",
+              "X-Forwarded-For": os.environ["TEST_IP"],
           }
           body = json.dumps({"message": "hola"})
-          for i in range(1, 26):
+          for i in range(1, 52):
               conn.request("POST", "/chat", body=body, headers=headers)
               response = conn.getresponse()
               payload = response.read().decode("utf-8")
               print(f"POST /chat request={i} HTTP={response.status}")
-              if i <= 20:
+              if i <= 50:
                   assert response.status == 200, payload
               else:
                   assert response.status == 429, payload
-              if i == 21:
-                  print(payload)
                   data = json.loads(payload)
                   assert data.get("error") == "rate_limit"
+                  assert data.get("limit") == 50
+                  assert data.get("period") == "24h"
                   assert data.get("retry_after", 0) > 0
                   assert response.getheader("Retry-After")
+                  print(payload)
           conn.close()
 
           get_conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
-          get_headers = {"X-Forwarded-For": "198.51.100.78"}
-          for i in range(1, 62):
-              get_conn.request("GET", "/health", headers=get_headers)
+          for i in range(1, 71):
+              get_conn.request("GET", "/health")
               response = get_conn.getresponse()
               payload = response.read().decode("utf-8")
               print(f"GET /health request={i} HTTP={response.status}")
-              if i <= 60:
-                  assert response.status == 200, payload
-              else:
-                  assert response.status == 429, payload
-                  print(payload)
-                  assert response.getheader("Retry-After")
+              assert response.status == 200, payload
           get_conn.close()
 
-          print("Waiting for POST rate-limit window to expire before payload validation")
-          time.sleep(65)
           validation_conn = http.client.HTTPSConnection("h27.onrender.com", timeout=30)
           validation_headers = {
               "Content-Type": "application/json",
-              "X-Forwarded-For": "198.51.100.79",
+              "X-Forwarded-For": os.environ["TEST_IP"] + ":1",
           }
           for label, body in (
               ("null", json.dumps({"message": None})),
@@ -283,12 +276,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Allow rate-limit window to expire and verify deployed revision ancestry
+      - name: Verify deployed revision ancestry
         shell: bash
         run: |
           set -euo pipefail
           git fetch origin main
-          sleep 65
           for attempt in $(seq 1 20); do
             code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
             if [ "$code" = "200" ]; then
