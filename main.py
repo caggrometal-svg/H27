@@ -279,6 +279,12 @@ async def internal_audit(
         })
 
 
+@app.on_event("startup")
+async def log_tor_startup_status():
+    from tor_search import log_tor_startup_status as probe_tor
+    await probe_tor()
+
+
 @app.get("/health")
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
