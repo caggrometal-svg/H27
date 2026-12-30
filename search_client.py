@@ -508,8 +508,8 @@ async def buscar(query):
             query + " forma shape esferoide esférica oblate spheroid geoide geoid geodesia"
         )
         searches = [
-            "evidencia científica forma de la Tierra esferoide geoide geodesia NASA NOAA",
-            "Earth shape oblate spheroid geoid geodesy scientific evidence NASA NOAA",
+            "site:science.nasa.gov/earth/facts/earth-shape Earth shape oblate spheroid",
+            "site:geodesy.noaa.gov Earth oblate spheroid ellipsoid geoid gravity",
         ]
     else:
         searches = [
