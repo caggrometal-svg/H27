@@ -490,7 +490,14 @@ async def buscar(query):
     )
 
     relevance_query = query
-    if re.search(r"\b(adn|dna)\b", query, re.I):
+    if (re.search(r"\b(mrna|arnm|vacun\w*)\b", query, re.I)
+            and re.search(r"\b(adn|dna)\b", query, re.I)):
+        relevance_query = query + " vacuna mRNA ARNm ADN núcleo citoplasma mecanismo"
+        searches = [
+            "vacunas ARNm no modifican ADN humano mecanismo núcleo citoplasma fuente oficial OMS CDC NIH",
+            "mRNA vaccines do not alter human DNA mechanism nucleus cytoplasm official CDC NIH FDA",
+        ]
+    elif re.search(r"\b(adn|dna)\b", query, re.I):
         relevance_query = query + " ácido desoxirribonucleico DNA genética"
         searches = [
             "ADN ácido desoxirribonucleico definición genética site:genome.gov",
@@ -554,13 +561,16 @@ async def buscar(query):
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
     raw_tor_rows = tor_result.get("results", [])
+    # Ahmia is an index, not a relevance oracle. Keep onion links only when
+    # their indexed title/snippet matches the actual query variant used.
+    tor_query = tor_result.get("query_used") or query
+    relevant_tor_rows = _filter_relevant(raw_tor_rows, tor_query)
     tor_rows = [
-        row for row in raw_tor_rows
-        if isinstance(row, dict)
-        and (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
+        row for row in relevant_tor_rows
+        if (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
     ]
     if tor_result.get("status") == "ok" and not tor_rows:
-        tor_result = {**tor_result, "status": "empty"}
+        tor_result = {**tor_result, "status": "empty", "error": "no_relevant_onion_results"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()
         if key not in seen:
