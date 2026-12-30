@@ -602,6 +602,8 @@ async def buscar(query):
     )
     combined, seen, providers, errors = [], set(), [], []
     for outcome in outcomes:
+        if len(combined) >= 12:
+            break
         if isinstance(outcome, Exception):
             errors.append("búsqueda: " + type(outcome).__name__)
             continue
