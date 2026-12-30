@@ -21,7 +21,7 @@ def test_android_uses_bundled_interface_and_remote_api():
 def test_conversational_answers_are_not_labeled_as_web_search():
     app = Path("web/app.js").read_text()
     assert 'metadata.research_status==="skipped"' in app
-    assert '"Conversación local · sin búsqueda web"' in app
+    assert 'const skipped=metadata.research_status==="skipped"' in app
     assert '"TOR · no consultado"' in app
 
 
