@@ -19,7 +19,7 @@ _VERBS = {
     "produces", "produce", "causes", "cause", "reduces", "prevents",
     "prevents", "does", "do", "changes", "change", "alters", "alter",
     "modifies", "modify", "enters", "enter", "interacts", "interact",
-    "consists", "means", "represents", "describes", "isn't", "doesn't",
+    "consists", "means", "represents", "describes", "described", "isn't", "doesn't",
 }
 
 
