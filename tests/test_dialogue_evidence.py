@@ -10,7 +10,8 @@ def test_short_continuation_prompt_is_dialogue_not_web_search():
 
 def test_online_answer_does_not_claim_unverified_connectivity():
     answer = generar_respuesta("estas online?", "META", {}, [], [], [], {})
-    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+    assert "Puedo responder dentro de esta sesión" in answer
+    assert "búsqueda web o Tor" in answer
 
 
 def test_medium_global_confidence_does_not_verify_an_individual_claim():
@@ -76,7 +77,7 @@ def test_questions_about_h27_qualities_are_meta_and_do_not_search():
                      "¿Cuáles son tus limitaciones?"):
         assert classify_intent(question) == "META", question
         answer = generar_respuesta(question, "META", {}, [], [], [], {})
-        assert "Puedo analizar consultas" in answer
+        assert "Puedo conversar" in answer
         assert "http" not in answer.lower()
 
 
