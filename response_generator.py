@@ -6,7 +6,6 @@ from intent_classifier import tipo_meta
 from urllib.parse import urlparse
 
 PATRONES_NO_CONFIABLES = ("parodia", "satira", "onion", "fringe", "conspiracy")
-TIPOS_RESPALDO_DIRECTO = {"OFICIAL", "PRIMARIA", "CORPORATIVA"}
 RESPUESTA_NO_VERIFICABLE = "No puedo verificarlo con las fuentes disponibles."
 
 _CONTENT_STOPWORDS = set("""
@@ -102,10 +101,9 @@ def _fuente_no_confiable(fuente):
 
 
 def _respaldo_claim(claim, fuentes, confianza, claims):
-    """Exige fuente primaria/oficial/corporativa o dos dominios distintos con el mismo claim.
+    """Exige corroboración textual por un segundo dominio independiente.
 
-    La puntuación global de alineación no sustituye evidencia para una afirmación
-    individual. La clasificación de dominio es orientativa, no certifica verdad.
+    Las etiquetas de procedencia no validan por sí solas una afirmación.
     Los dominios sospechosos se excluyen siempre.
     """
     url = str(claim.get("fuente", ""))
@@ -195,10 +193,10 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
         ):
             return None
     return (
-        "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
-        "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
-        "produzca una proteína; no entra en el núcleo, donde se encuentra el ADN. "
-        "El CDC y el Portal Europeo de Información sobre Vacunación respaldan esta conclusión."
+        "La evidencia contrastada entre dos dominios independientes indica que las vacunas "
+        "de ARNm no modifican el ADN humano. El ARNm actúa como una instrucción temporal "
+        "para que la célula produzca una proteína; no entra en el núcleo, donde se encuentra "
+        "el ADN. Revisa las fuentes enlazadas y sus documentos originales."
     )
 
 
