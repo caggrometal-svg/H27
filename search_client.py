@@ -129,7 +129,7 @@ def _filter_relevant(items, query):
                 matched += 1
         # Queries of one or two concepts must not lose useful results because
         # an index translates only one of the terms or uses a close synonym.
-        required = 2 if re.search(r"\btierra\s+plana\b", str(query), re.I) else 1 if len(concepts) <= 2 else 2
+        required = 2 if re.search(r"\btierra\b.*\bplana\b", str(query), re.I) else 1 if len(concepts) <= 2 else 2
         if matched >= required:
             relevant.append(item)
     return relevant
