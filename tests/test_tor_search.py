@@ -128,7 +128,7 @@ def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
     import asyncio
     import search_client
 
-    async def normal(_query, _relevance_query=None):
+    async def normal(_query, _relevance_query=None, **kwargs):
         return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
                 "DuckDuckGo", [])
 
@@ -152,7 +152,7 @@ def test_tor_timeout_does_not_break_conventional_results(monkeypatch):
     import asyncio
     import search_client
 
-    async def normal(_query, _relevance_query=None):
+    async def normal(_query, _relevance_query=None, **kwargs):
         return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
                 "DuckDuckGo", [])
 
