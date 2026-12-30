@@ -484,8 +484,10 @@ async def buscar(query):
             continue
         rows, provider, failures = outcome
         errors.extend(failures)
-        if provider != "none" and provider not in providers:
-            providers.append(provider)
+        if provider != "none":
+            for provider_name in provider.split("+"):
+                if provider_name and provider_name not in providers:
+                    providers.append(provider_name)
         for row in rows:
             key = row["url"].rstrip("/").lower()
             if key in seen:
