@@ -110,3 +110,21 @@ def test_earth_shape_claim_aligns_with_noaa_geodesy_source():
     )
     assert result["breakdown"][0]["jaccard"] > 0.15
     assert result["breakdown"][0]["alineada"] is True
+
+
+def test_copied_page_content_does_not_count_as_independent_confirmation():
+    urls = ["https://alpha.example/report", "https://beta.example/copy"]
+    repeated = "The same copied report contains identical measurements and identical conclusions."
+    sources = [
+        {"url": url, "tipo": "DESCONOCIDA", "snippet": repeated}
+        for url in urls
+    ]
+    claims = [{"fuente": url, "texto": "The report contains identical measurements and conclusions."}
+              for url in urls]
+    result = confidence_scorer.puntuar_confianza(
+        claims, sources, [], claim_principal=claims[0]["texto"]
+    )
+    assert result["agreement"] == 1.0
+    assert result["independence"] <= 0.34
+    assert result["score"] <= 0.34
+    assert sum(item["independiente"] for item in result["breakdown"]) == 1
