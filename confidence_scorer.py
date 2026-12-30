@@ -1,5 +1,6 @@
 """Scoring transparente con alineación léxica Jaccard; no confunde dominio con evidencia."""
 import logging
+import re
 
 from query_builder import construir_query
 
@@ -15,6 +16,16 @@ def _jaccard(a, b):
     ta, tb = _terminos(a), _terminos(b)
     union = ta | tb
     return len(ta & tb) / len(union) if union else 0.0
+
+
+def _entidad_ancla(principal, contenido):
+    """Alinea por nombres propios explícitos aunque el título de la fuente sea breve."""
+    nombres = re.findall(r"(?<!\\w)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}(?!\\w)", str(principal or ""))
+    texto = str(contenido or "").casefold()
+    return any(
+        re.search(r"(?<!\\w)" + re.escape(nombre.casefold()) + r"(?!\\w)", texto)
+        for nombre in nombres
+    )
 
 
 def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
@@ -56,7 +67,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
             + claims_por_fuente.get(url, [])
         )
         j = _jaccard(principal, contenido)
-        alineada = j > UMBRAL_ALINEACION
+        alineada = j > UMBRAL_ALINEACION or _entidad_ancla(principal, contenido)
         aporte = 0.0
         if alineada:
             alineadas.append(fuente)
