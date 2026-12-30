@@ -420,7 +420,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         else RESPUESTA_NO_VERIFICABLE)
         else:
             sintesis = (construir_perspectiva(fuentes, claims_respaldo, contradicciones_reales)
-                        if claims_respaldo else _sintesis_fuente_oficial(fuentes))
+                        if claims_respaldo else _sintesis_indice_ahmia(fuentes))
         if sintesis_vacuna_mrna:
             sintesis = sintesis_vacuna_mrna
         if sintesis_tierra is not None:
