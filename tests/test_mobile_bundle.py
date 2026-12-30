@@ -70,3 +70,18 @@ def test_android_onion_links_are_routed_to_tor_browser_bridge():
     assert 'org.torproject.torbrowser' in workflow
     assert 'addJavascriptInterface' in workflow
     assert 'Abrir servicio .onion con Tor Browser' in app
+
+
+def test_android_first_run_identity_and_keyboard_safe_composer():
+    html = Path("web/index.html").read_text()
+    app = Path("web/app.js").read_text()
+    style = Path("web/style.css").read_text()
+
+    assert "<title>H27</title>" in html
+    assert "Ponle un nombre a tu IA" in html
+    assert 'if(!localStorage.getItem(AI_NAME_KEY))openNameDialog();' in app
+    assert "visualViewport.addEventListener" in app
+    assert "var(--h27-viewport-height" in style
+    assert "position: fixed" in style
+    assert "overflow-y: auto !important" in style
+    assert ".composer" in style and "flex: 0 0 auto" in style
