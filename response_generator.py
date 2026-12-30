@@ -35,12 +35,8 @@ def _texto_relevante(texto, pregunta):
         "ocultos": {"ocultos", "hidden"},
         "onion": {"onion", "tor"},
         "tierra": {"tierra", "earth", "planet"},
-        "plana": {"plana", "flat"},
-        "tokio": {"tokio", "tokyo"},
-        "tokyo": {"tokyo", "tokio"},
-        "tierra": {"tierra", "earth", "planet"},
-        "plana": {"plana", "flat"},
         "earth": {"earth", "tierra", "planet"},
+        "plana": {"plana", "flat"},
         "tokio": {"tokio", "tokyo"},
         "tokyo": {"tokyo", "tokio"},
     }
