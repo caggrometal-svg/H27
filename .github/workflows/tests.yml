@@ -349,7 +349,6 @@ jobs:
           assert q3["answer"] == "No puedo verificarlo con las fuentes disponibles."
           assert q3["sources"] == [] and q3["claims"] == [] and q3["confidence"] is None
           assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
-          assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
           # Source labels describe domain provenance, not viewpoint. Fact-checking
           # outlets are not automatically "ALTERNATIVA"; require source diversity
