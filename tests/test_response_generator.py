@@ -203,3 +203,43 @@ def test_official_adn_definition_is_synthesized_without_extracted_claims():
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
     assert "información genética" in answer
+
+
+def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
+    from response_generator import generar_respuesta
+
+    cdc_url = "https://archive.cdc.gov/www_cdc_gov/mrna-dna.pdf"
+    eu_url = "https://vaccination-info.europa.eu/es/preguntas-y-respuestas"
+    sources = [
+        {
+            "url": cdc_url, "tipo": "OFICIAL",
+            "title": "Cómo funcionan las vacunas de ARNm",
+            "snippet": "Tampoco puede cambiar su ADN de ninguna manera.",
+        },
+        {
+            "url": eu_url, "tipo": "OFICIAL",
+            "title": "Preguntas y respuestas",
+            "snippet": (
+                "Ninguna vacuna modifica el ADN humano. "
+                "Algunas vacunas COVID-19 utilizan ARNm, pero no interactúan "
+                "con nuestro ADN, ya que el ARNm no entra en el núcleo."
+            ),
+        },
+    ]
+    claims = [
+        {"fuente": cdc_url, "texto": "El ARNm es material genético que instruye a las células."},
+        {"fuente": cdc_url, "texto": "Tampoco puede cambiar su ADN de ninguna manera."},
+        {"fuente": eu_url, "texto": "Ninguna vacuna modifica el ADN humano."},
+        {"fuente": eu_url, "texto": "Las vacunas COVID-19 utilizan ARNm, que no interactúa con ADN."},
+    ]
+    answer = generar_respuesta(
+        "La vacuna mRNA modifica el ADN humano?",
+        "CONSULTA",
+        {"status": "ok"},
+        sources,
+        claims,
+        [],
+        {"score": 0.5, "level": "MEDIA"},
+    )
+    assert answer.startswith("No. La evidencia oficial consultada indica")
+    assert "CDC y el Portal Europeo" in answer
