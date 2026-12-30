@@ -184,7 +184,7 @@ def classify_status(status_code):
 @app.post("/llm/chat")
 async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
     """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
-    key = x_groq_api_key.strip()
+    key = os.getenv("H27_GROQ_API_KEY", "").strip() or x_groq_api_key.strip()
     if not key.startswith("gsk_") or len(key) < 24 or len(key) > 256:
         raise HTTPException(status_code=401, detail={"error": "invalid_api_key_format"})
     body = {
@@ -289,16 +289,19 @@ async def log_tor_startup_status():
 
 @app.get("/health")
 async def health():
+    server_key_configured = bool(os.getenv("H27_GROQ_API_KEY", "").strip())
     return {"name": "H27", "status": "ok", "version": app.version,
             "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
             "engine": "python-research-orchestrator",
             "server_side_model_providers": 1,
             "llm_provider": "Groq",
             "llm_model": "openai/gpt-oss-120b",
-            "llm_key_source": "user-supplied-per-request",
-            "llm_key_persisted": False,
+            "llm_key_source": "render_env" if server_key_configured else "user-supplied-per-request",
+            "llm_key_persisted": server_key_configured,
+            "server_llm_ready": server_key_configured,
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
-            "api_keys_required": False, "client_llm_api_key_required": True,
+            "api_keys_required": False,
+            "client_llm_api_key_required": not server_key_configured,
             "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
