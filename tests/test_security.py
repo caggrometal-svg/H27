@@ -170,8 +170,11 @@ def test_health_reports_hybrid_architecture_without_server_stored_model_key():
     assert response.status_code == 200
     payload = response.json()
     assert payload["engine"] == "python-research-orchestrator"
-    assert payload["server_side_model_providers"] == 0
-    assert payload["client_side_model_provider"] == "Groq (user-supplied session key)"
+    assert payload["server_side_model_providers"] == 1
+    assert payload["llm_provider"] == "Groq"
+    assert payload["llm_model"] == "openai/gpt-oss-120b"
+    assert payload["llm_key_source"] == "user-supplied-per-request"
+    assert payload["llm_key_persisted"] is False
     assert payload["client_llm_api_key_required"] is True
     assert "GROQ_API_KEY" not in payload
 
