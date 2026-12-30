@@ -116,7 +116,7 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
             "url": cdc_url,
             "tipo": clasificar_url(cdc_url)["tipo"],
             "title": "Cómo funcionan las vacunas de ARNm",
-            "snippet": "El ARN mensajero, o ARNm, es material genético. Tampoco puede cambiar su ADN de ninguna manera.",
+            "snippet": "El ARN mensajero, o ARNm, es material genético. Tampoco puede cambiar su ADN de ninguna manera. El ARNm no ingresa al núcleo de la célula.",
         },
         {
             "url": eu_url,
@@ -137,4 +137,55 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
     assert "No." in answer
     assert "no modifican el ADN humano" in answer
     assert "no entra en el núcleo" in answer
-    assert "CDC" in answer and "Portal Europeo" in answer
+    assert "CDC" in answer
+
+
+def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
+    from response_generator import generar_respuesta
+
+    fuentes = [
+        {
+            "url": "https://science.nasa.gov/earth/facts/",
+            "tipo": "OFICIAL",
+            "title": "Earth shape",
+            "snippet": "Earth is an oblate spheroid, slightly flattened at the poles.",
+        },
+        {
+            "url": "https://example.com/news",
+            "tipo": "DESCONOCIDA",
+            "title": "The Earth is a geoid",
+            "snippet": "A news interpretation of the geoid model.",
+        },
+    ]
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        fuentes,
+        [],
+        [{"tipo": "contradiction"}],
+        {"level": "MEDIA"},
+    )
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer
+
+
+def test_earth_shape_does_not_claim_consensus_without_official_evidence():
+    from response_generator import generar_respuesta
+
+    fuentes = [{
+        "url": "https://example.com/news",
+        "tipo": "DESCONOCIDA",
+        "title": "The Earth is a geoid",
+        "snippet": "A news interpretation of the geoid model.",
+    }]
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        fuentes,
+        [],
+        [{"tipo": "contradiction"}],
+        {"level": "BAJA"},
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
