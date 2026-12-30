@@ -120,6 +120,13 @@ async def run_audit():
         }
 
     checks.append(await check("ahmia", ahmia))
+
+    async def rate_limit_store():
+        import main
+        await main.redis_client.ping()
+        return {"provider": "Render Key Value", "passed": True}
+
+    checks.append(await check("rate_limit_store", rate_limit_store))
     passed = sum(1 for item in checks if item.get("passed") is True)
     return {
         "audit": "H27",
