@@ -216,3 +216,57 @@ def test_ahmia_search_reports_http_token_markup_and_onion_count(monkeypatch, cap
     assert '"event": "ahmia_search"' in logged
     assert '"http_status": 200' in logged
     assert '"onion_url_count": 1' in logged
+
+
+def test_ahmia_retries_english_security_terms_when_spanish_query_is_empty(monkeypatch, capsys):
+    import asyncio
+    import tor_search
+
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self):
+            self.queries = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, params=None):
+            if not url.endswith("/search/"):
+                return FakeResponse(
+                    '<form id="searchForm"><input type="hidden" name="csrf" value="abc"></form>'
+                )
+            query = params["q"]
+            self.queries.append(query)
+            if query != "Busca servicios ocultos relacionados con seguridad informática":
+                return FakeResponse(
+                    '<div id="results"><p>No results found</p></div>'
+                )
+            return FakeResponse(
+                '<ul><li class="result"><a href="http://security123.onion/">'
+                'Security service</a><p>Cybersecurity service.</p></li></ul>'
+            )
+
+    fake = FakeClient()
+    monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: fake)
+    result = asyncio.run(
+        tor_search.buscar_tor("Busca servicios ocultos relacionados con seguridad informática")
+    )
+    assert result["status"] == "ok"
+    assert result["query_attempts"] == 2
+    assert result["onion_url_count"] == 1
+    assert fake.queries[1] == "security"
+    logged = capsys.readouterr().out
+    assert '"query_attempts": 2' in logged
