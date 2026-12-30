@@ -162,6 +162,23 @@ async def js():
     return FileResponse(ROOT / "web" / "app.js", media_type="application/javascript")
 
 
+class RetryableError(Exception):
+    """Error transitorio del proveedor; permite reintento limitado."""
+
+
+class NonRetryableError(Exception):
+    """Error permanente del proveedor; no debe reintentarse."""
+
+
+def classify_status(status_code):
+    status = int(status_code)
+    if status in {408, 425, 429} or 500 <= status <= 599:
+        raise RetryableError(f"Groq HTTP {status}")
+    if 400 <= status <= 499:
+        raise NonRetryableError(f"Groq HTTP {status}")
+    return None
+
+
 @app.post("/llm/chat")
 async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
     """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
@@ -177,7 +194,6 @@ async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="",
         "include_reasoning": False,
         "stream": False,
     }
-    retryable_statuses = {429, 500, 502, 503, 504}
     upstream = None
     last_transport_error = None
     async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=8.0), follow_redirects=False) as client:
@@ -188,7 +204,14 @@ async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="",
                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
                     json=body,
                 )
-                if upstream.status_code not in retryable_statuses or attempt == 2:
+                try:
+                    classify_status(upstream.status_code)
+                except NonRetryableError:
+                    break
+                except RetryableError:
+                    if attempt == 2:
+                        break
+                else:
                     break
                 retry_after = upstream.headers.get("Retry-After", "")
                 try:
