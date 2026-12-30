@@ -8,10 +8,9 @@ def test_short_continuation_prompt_is_dialogue_not_web_search():
     assert "Dime qué tema quieres revisar" in answer
 
 
-def test_online_answer_confirms_the_live_request_without_overclaiming():
+def test_online_answer_does_not_claim_unverified_connectivity():
     answer = generar_respuesta("estas online?", "META", {}, [], [], [], {})
-    assert "Recibí tu mensaje" in answer
-    assert "servidor está respondiendo ahora" in answer
+    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
 
 
 def test_medium_global_confidence_does_not_verify_an_individual_claim():
