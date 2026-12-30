@@ -65,7 +65,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         if url:
             claims_por_fuente.setdefault(url, []).append(str(claim.get("texto", "")))
 
-    breakdown, alineadas, domains, independent_texts = [], [], set(), []
+    breakdown, alineadas, domains, seen_texts = [], [], set(), []
     for fuente in fuentes:
         url = str(fuente.get("url", ""))
         tipo = str(fuente.get("tipo", "DESCONOCIDA"))
@@ -83,13 +83,13 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
             source_tokens = _terminos(source_text)
             duplicate_content = (
                 len(source_tokens) >= 3
-                and any(_jaccard(source_text, previous) >= 0.90 for previous in independent_texts)
+                and any(_jaccard(source_text, previous) >= 0.90 for previous in seen_texts)
             )
             independent = bool(domain and domain not in domains and not duplicate_content)
+            if source_text and len(source_tokens) >= 3:
+                seen_texts.append(source_text)
             if independent:
                 domains.add(domain)
-                if source_text:
-                    independent_texts.append(source_text)
                 reason = f"claim_alineado: jaccard {j:.3f}; dominio y contenido distintos"
             elif duplicate_content:
                 reason = "contenido duplicado: no cuenta como corroboración independiente"
