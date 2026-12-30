@@ -18,7 +18,7 @@ DEFAULT_AHMIA_ONION = (
 )
 USER_AGENT = "H27/2.3 (Tor research client)"
 DEFAULT_TOR_SOCKS_URL = "socks5h://127.0.0.1:19050"
-TIMEOUT = httpx.Timeout(3.5, connect=1.5, read=3.0, write=2.0, pool=1.5)
+TIMEOUT = httpx.Timeout(5.0, connect=2.5, read=4.5, write=3.0, pool=2.0)
 
 
 def _audit_log(http_status=None, form_token_detected=False,
