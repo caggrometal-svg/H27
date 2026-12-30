@@ -214,7 +214,7 @@ async def run_audit():
                 "reason": "Requires installed APK, physical Android device and Chrome Remote Inspection.",
             }
         },
-        "verdict": "CERTIFICADO" if passed == len(checks) else "PENDIENTE",
+        "verdict": "PENDIENTE" if passed == len(checks) else "NO CERTIFICADO",
     }
 
 
