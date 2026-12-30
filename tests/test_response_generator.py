@@ -30,11 +30,17 @@ def test_official_adn_definition_is_normalized_without_provider_metadata():
         "Qué es el ADN?",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "Ácido desoxirribonucleico (ADN)"}],
-        [{
-            "texto": "El ácido desoxirribonucleico (ADN) es la molécula que transporta información genética.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "Ácido desoxirribonucleico (ADN)",
+             "snippet": "El ADN es la molécula que almacena información genética."},
+            {"url": "https://www.ncbi.nlm.nih.gov/books/NBK21134/", "tipo": "PRIMARIA",
+             "title": "DNA structure and function",
+             "snippet": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information."},
+        ],
+        [
+            {"texto": "El ácido desoxirribonucleico (ADN) es la molécula que transporta información genética.", "fuente": url},
+            {"texto": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information.", "fuente": "https://www.ncbi.nlm.nih.gov/books/NBK21134/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -63,11 +69,17 @@ def test_official_earth_shape_claim_becomes_clear_spanish_answer():
         "la tierra es plana",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "Earth shape"}],
-        [{
-            "texto": "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "Earth shape",
+             "snippet": "Earth is an oblate spheroid; geodesy describes its shape and geoid."},
+            {"url": "https://geodesy.noaa.gov/research/geopotential-datums/", "tipo": "OFICIAL",
+             "title": "Geopotential surface",
+             "snippet": "Earth is an oblate spheroid; geodesy describes the geoid."},
+        ],
+        [
+            {"texto": "Earth is an oblate spheroid; geodesy describes its shape and geoid.", "fuente": url},
+            {"texto": "Earth is an oblate spheroid; geodesy describes the geoid.", "fuente": "https://geodesy.noaa.gov/research/geopotential-datums/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -83,11 +95,17 @@ def test_noaa_earth_shape_snippet_is_synthesized_not_echoed():
         "la tierra es plana",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "The Geopotential Surface"}],
-        [{
-            "texto": "The Earth's shape can be described in simple mathematical form as an ellipsoid, or an oblate spheroid.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "The Geopotential Surface",
+             "snippet": "The Earth's shape can be described as an ellipsoid or oblate spheroid."},
+            {"url": "https://science.nasa.gov/earth/facts/", "tipo": "OFICIAL",
+             "title": "Earth shape",
+             "snippet": "Earth is an oblate spheroid, slightly flattened at the poles."},
+        ],
+        [
+            {"texto": "The Earth's shape can be described in simple mathematical form as an ellipsoid, or an oblate spheroid.", "fuente": url},
+            {"texto": "Earth is an oblate spheroid, slightly flattened at the poles.", "fuente": "https://science.nasa.gov/earth/facts/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -148,6 +166,12 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
             "snippet": "Earth is an oblate spheroid, slightly flattened at the poles.",
         },
         {
+            "url": "https://geodesy.noaa.gov/research/geopotential-datums/",
+            "tipo": "OFICIAL",
+            "title": "Geodesy",
+            "snippet": "Earth is an oblate spheroid; geodesy describes the geoid.",
+        },
+        {
             "url": "https://example.com/news",
             "tipo": "DESCONOCIDA",
             "title": "The Earth is a geoid",
@@ -194,11 +218,14 @@ def test_official_adn_definition_is_synthesized_without_extracted_claims():
     url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
     answer = generar_respuesta(
         "Qué es el ADN?", "CONSULTA", {"status": "ok"},
-        [{
-            "url": url, "tipo": "OFICIAL",
-            "title": "Ácido desoxirribonucleico (ADN)",
-            "snippet": "El ADN es la molécula que transporta información genética.",
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL",
+             "title": "Ácido desoxirribonucleico (ADN)",
+             "snippet": "El ADN es la molécula que transporta información genética."},
+            {"url": "https://www.ncbi.nlm.nih.gov/books/NBK21134/", "tipo": "PRIMARIA",
+             "title": "DNA structure and function",
+             "snippet": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information."},
+        ],
         [], [], {"score": 0.0, "level": "BAJA"},
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
