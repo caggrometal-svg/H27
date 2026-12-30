@@ -552,3 +552,33 @@ def test_search_aggregates_clawifi_webrouter_and_public_indexes(monkeypatch):
     assert len(rows) == 3
     assert provider == "Clawifi+WebRouter+DuckDuckGo+Bing RSS"
     assert errors == []
+
+
+def test_q9_reports_filtered_instead_of_empty_when_ahmia_had_unrelated_hits(monkeypatch):
+    import asyncio
+    import search_client
+
+    async def no_public(*args, **kwargs):
+        return [], "none", []
+
+    async def ahmia(_query):
+        return {
+            "status": "ok",
+            "results": [{
+                "title": "Security research portal",
+                "url": "http://genericdirectory123.onion/",
+                "snippet": "General research and unrelated listings.",
+            }],
+            "http_status": 200,
+            "socks_status": "active",
+            "query_attempts": 4,
+            "query_error_count": 0,
+        }
+
+    monkeypatch.setattr(search_client, "_buscar_una", no_public)
+    monkeypatch.setattr(search_client, "buscar_tor", ahmia)
+    result = asyncio.run(search_client.buscar("seguridad informática"))
+    assert result["tor_status"] == "filtered"
+    assert result["tor_indexed_url_count"] == 1
+    assert result["tor_rejected_url_count"] == 1
+    assert result["onion_url_count"] == 0
