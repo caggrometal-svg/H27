@@ -204,17 +204,23 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     )
 
 
-def _sintesis_tierra_forma(pregunta, fuentes, claims=None):
+def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
     """No fuerza una conclusión geofísica sin evidencia oficial o primaria pertinente."""
     consulta = _tokens_contenido(pregunta)
     if not {"tierra", "plana"} <= consulta:
         return None
+    aligned_urls = {
+        item.get("fuente") for item in (confianza or {}).get("breakdown", [])
+        if item.get("aplica") and item.get("fuente")
+    }
     oficiales = []
     oblate = []
     for fuente in fuentes or []:
         if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
             continue
         url = str(fuente.get("url") or "")
+        if confianza and url not in aligned_urls:
+            continue
         claim_text = " ".join(
             str(claim.get("texto") or "")
             for claim in (claims or [])
@@ -286,7 +292,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
-    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims)
+    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims, confianza)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
     if sintesis_tierra is not None and not solicita_fuentes(pregunta):
