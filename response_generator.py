@@ -141,7 +141,7 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
         otro_texto = _tokens_contenido(otro.get("texto", ""))
         union = texto | otro_texto
         similitud = len(texto & otro_texto) / len(union) if union else 0.0
-        if len(otro_texto) >= 4 and similitud >= 0.45:
+        if len(otro_texto) >= 2 and similitud >= 0.45:
             dominios.add(otro_dominio)
     # Official, corporate and media labels describe provenance, not truth.
     # A claim needs corroboration from a separate domain before being asserted.
@@ -174,7 +174,7 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     corroborating_sources = {}
     nucleus_mechanism_supported = False
     for fuente in fuentes or []:
-        host = _dominio(fuente.get("url", ""))
+        host = _dominio_independiente(fuente.get("url", ""))
         texto = unicodedata.normalize(
             "NFKD", str(fuente.get("title", "")) + " " + str(fuente.get("snippet", ""))
         ).lower()
