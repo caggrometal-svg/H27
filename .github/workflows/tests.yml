@@ -164,22 +164,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Wait for this revision to reach Render
+      - name: Checkout tested revision and fetch main history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Wait for this revision or a newer main descendant to reach Render
         shell: bash
         run: |
           set -euo pipefail
-          start=$(date +%s%3N)
+          git fetch origin main
           for attempt in $(seq 1 40); do
             code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
-            if [ "$code" = "200" ] && python -c "import json,os; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0 and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer' and d.get('deployment_commit') == os.environ['GITHUB_SHA']"; then
-              echo "Render LIVE; health readiness wait: $(( $(date +%s%3N) - start )) ms"
-              cat /tmp/health.json
-              break
+            if [ "$code" = "200" ]; then
+              deployed=$(python -c "import json; print(json.load(open('/tmp/health.json')).get('deployment_commit') or '')")
+              if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$GITHUB_SHA" "$deployed" && git merge-base --is-ancestor "$deployed" origin/main; then
+                python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0 and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer'"
+                echo "Render LIVE with tested revision included: $deployed"
+                cat /tmp/health.json
+                break
+              fi
             fi
-            echo "Attempt $attempt: HTTP $code; waiting 15 seconds"
+            echo "Attempt $attempt: HTTP $code; deployed revision is not yet a valid descendant of tested SHA"
+            if [ "$attempt" = "40" ]; then
+              cat /tmp/health.json || true
+              exit 1
+            fi
             sleep 15
           done
-          python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('external_model_providers') == 0"
 
       - name: Verify CORS rejects unknown origin
         shell: bash
@@ -271,15 +283,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Allow rate-limit window to expire and wait for Render
+      - name: Checkout tested revision and fetch main history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Allow rate-limit window to expire and verify deployed revision ancestry
+        shell: bash
         run: |
+          set -euo pipefail
+          git fetch origin main
           sleep 65
           for attempt in $(seq 1 20); do
             code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
-            if [ "$code" = "200" ] && python -c "import json,os; d=json.load(open('/tmp/health.json')); assert d.get('deployment_commit') == os.environ['GITHUB_SHA']"; then cat /tmp/health.json; exit 0; fi
-            echo "Health HTTP $code; retry $attempt"
+            if [ "$code" = "200" ]; then
+              deployed=$(python -c "import json; print(json.load(open('/tmp/health.json')).get('deployment_commit') or '')")
+              if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$GITHUB_SHA" "$deployed" && git merge-base --is-ancestor "$deployed" origin/main; then
+                cat /tmp/health.json
+                exit 0
+              fi
+            fi
+            echo "Health HTTP $code; deployed revision not a valid descendant; retry $attempt"
             sleep 10
           done
+          cat /tmp/health.json || true
           exit 1
 
       - name: Execute and capture Q1-Q4
