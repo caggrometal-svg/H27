@@ -5,6 +5,7 @@ por la conexión pública. Las páginas recuperadas se consideran contenido no c
 """
 import asyncio
 import ipaddress
+import io
 import os
 import socket
 from html.parser import HTMLParser
@@ -17,10 +18,11 @@ PAGE_TIMEOUT = httpx.Timeout(4.5, connect=2.0)
 MAX_BYTES = 1_500_000
 MAX_TEXT = 6000
 MAX_REDIRECTS = 2
+MAX_PDF_PAGES = 4
 ALLOWED_CONTENT_TYPES = {
     "text/html", "application/xhtml+xml", "text/plain",
     "application/json", "application/ld+json", "text/json",
-    "text/csv", "application/csv",
+    "text/csv", "application/csv", "application/pdf",
 }
 
 
@@ -72,6 +74,29 @@ class _PageTextParser(HTMLParser):
         title = " ".join(self.title_parts).strip()[:240]
         text = " ".join(" ".join(self.parts).split())[:MAX_TEXT]
         return title, text
+
+
+
+
+def _extract_pdf_text(raw):
+    """Extrae texto de un PDF pequeño; no realiza OCR ni descarga recursos."""
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(raw), strict=False)
+        if reader.is_encrypted:
+            return "", "", "pdf_encrypted"
+        parts = []
+        for index in range(min(len(reader.pages), MAX_PDF_PAGES)):
+            try:
+                parts.append(reader.pages[index].extract_text() or "")
+            except Exception:
+                continue
+            if sum(len(part) for part in parts) >= MAX_TEXT:
+                break
+        text = " ".join(" ".join(parts).split())[:MAX_TEXT]
+        return "", text, "ok" if text else "pdf_no_text"
+    except Exception:
+        return "", "", "pdf_parse_error"
 
 
 def _validate_public_url(url):
@@ -158,10 +183,17 @@ async def read_page(url, client=None):
                     raw.extend(chunk)
                     if len(raw) > MAX_BYTES:
                         return {"page_status": "page_too_large", "page_text": ""}
-                encoding = response.encoding or "utf-8"
-                body = bytes(raw).decode(encoding, errors="replace")
                 final_url = str(response.url)
-            if content_type in {"text/plain", "application/json", "application/ld+json", "text/json", "text/csv", "application/csv"}:
+                raw_body = bytes(raw)
+                encoding = response.encoding or "utf-8"
+                body = raw_body.decode(encoding, errors="replace") if content_type != "application/pdf" else ""
+            if content_type == "application/pdf":
+                title, text, pdf_status = await asyncio.wait_for(
+                    asyncio.to_thread(_extract_pdf_text, raw_body), timeout=3.0
+                )
+                if pdf_status != "ok":
+                    return {"page_status": pdf_status, "page_text": "", "page_url": final_url}
+            elif content_type in {"text/plain", "application/json", "application/ld+json", "text/json", "text/csv", "application/csv"}:
                 title, text = "", " ".join(body.split())[:MAX_TEXT]
             else:
                 parser = _PageTextParser()
@@ -274,10 +306,17 @@ async def read_onion_page(url, client=None):
                     raw.extend(chunk)
                     if len(raw) > MAX_BYTES:
                         return {"page_status": "page_too_large", "page_text": ""}
-                encoding = response.encoding or "utf-8"
-                body = bytes(raw).decode(encoding, errors="replace")
                 final_url = str(response.url)
-            if content_type == "text/plain":
+                raw_body = bytes(raw)
+                encoding = response.encoding or "utf-8"
+                body = raw_body.decode(encoding, errors="replace") if content_type != "application/pdf" else ""
+            if content_type == "application/pdf":
+                title, text, pdf_status = await asyncio.wait_for(
+                    asyncio.to_thread(_extract_pdf_text, raw_body), timeout=3.0
+                )
+                if pdf_status != "ok":
+                    return {"page_status": pdf_status, "page_text": "", "page_url": final_url}
+            elif content_type in {"text/plain", "application/json", "application/ld+json", "text/json", "text/csv", "application/csv"}:
                 title, text = "", " ".join(body.split())[:MAX_TEXT]
             else:
                 parser = _PageTextParser()
