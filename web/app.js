@@ -8,7 +8,6 @@ const API_BASE=isLocalApp?"https://h27.onrender.com":"";
 const apiUrl=path=>API_BASE+path;
 const $=id=>document.getElementById(id),form=$("chat-form"),input=$("message"),conversation=$("conversation"),pending=$("pending"),send=$("send");
 const GROQ_KEY="h27_groq_api_key";
-const MODEL="openai/gpt-oss-120b";
 const getGroqKey=()=>{try{return sessionStorage.getItem(GROQ_KEY)||"";}catch(_){return "";}};
 function syncViewport(){const vv=window.visualViewport;if(vv){document.documentElement.style.setProperty("--h27-viewport-height",vv.height+"px");document.documentElement.style.setProperty("--h27-viewport-top",vv.offsetTop+"px");}else{document.documentElement.style.setProperty("--h27-viewport-height",window.innerHeight+"px");}}
 syncViewport();window.addEventListener("resize",syncViewport,{passive:true});if(window.visualViewport){window.visualViewport.addEventListener("resize",syncViewport,{passive:true});window.visualViewport.addEventListener("scroll",syncViewport,{passive:true});}
