@@ -10,7 +10,8 @@ def test_short_continuation_prompt_is_dialogue_not_web_search():
 
 def test_online_answer_does_not_claim_unverified_connectivity():
     answer = generar_respuesta("estas online?", "META", {}, [], [], [], {})
-    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+    assert "Puedo responder dentro de esta sesión" in answer
+    assert "búsqueda web o Tor" in answer
 
 
 def test_medium_global_confidence_does_not_verify_an_individual_claim():
@@ -46,9 +47,10 @@ def test_identity_and_introduction_phrases_are_meta():
         assert classify_intent(question) == "META", question
 
 
-def test_online_response_does_not_claim_unverified_connectivity():
+def test_online_response_separates_chat_availability_from_web_connectivity():
     answer = generar_respuesta("¿Estás online?", "META", {}, [], [], [], {})
-    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+    assert "Puedo responder dentro de esta sesión" in answer
+    assert "búsqueda web o Tor" in answer
 
 
 def test_claim_about_planet_identity_does_not_answer_flatness_question():
@@ -76,5 +78,63 @@ def test_questions_about_h27_qualities_are_meta_and_do_not_search():
                      "¿Cuáles son tus limitaciones?"):
         assert classify_intent(question) == "META", question
         answer = generar_respuesta(question, "META", {}, [], [], [], {})
-        assert "Puedo analizar consultas" in answer
+        assert answer != "No puedo verificarlo con las fuentes disponibles."
         assert "http" not in answer.lower()
+
+
+def test_identity_and_capability_questions_are_separated_from_subject_questions():
+    from intent_classifier import classify_intent, tipo_meta
+
+    identity_questions = {
+        "¿Quién eres?": "IDENTIDAD",
+        "¿Qué es H27?": "IDENTIDAD",
+        "¿Cómo te llamas?": "IDENTIDAD",
+        "¿Qué puedes hacer?": "CAPACIDADES",
+        "¿Qué sabes hacer?": "CAPACIDADES",
+        "¿Qué cualidades tienes?": "CAPACIDADES",
+        "¿Cuáles son tus limitaciones?": "LIMITES",
+        "¿Tienes acceso a internet?": "CONEXION",
+        "¿Me entiendes?": "DIALOGO",
+    }
+    for question, expected_type in identity_questions.items():
+        assert classify_intent(question) == "META", question
+        assert tipo_meta(question) == expected_type, question
+
+    subject_questions = (
+        "¿Qué cualidades tiene el ADN?",
+        "¿Qué limitaciones tiene la inteligencia artificial?",
+        "¿Qué puedes hacer para reducir el consumo eléctrico?",
+        "¿Quién eres en la novela?",
+        "¿Cómo funciona el motor de combustión?",
+        "¿Qué haces en Chile?",
+        "¿Qué sabes de la historia de Roma?",
+    )
+    for question in subject_questions:
+        assert classify_intent(question) == "CONSULTA", question
+
+
+def test_meta_answers_are_specific_and_do_not_claim_human_intelligence():
+    from intent_classifier import classify_intent
+
+    cases = {
+        "¿Quién eres?": "Soy H27.",
+        "¿Qué puedes hacer?": "comparar fuentes",
+        "¿Cuáles son tus limitaciones?": "No tengo comprensión humana",
+        "¿Tienes acceso a internet?": "búsqueda web",
+    }
+    for question, expected in cases.items():
+        answer = generar_respuesta(question, classify_intent(question), {}, [], [], [], {})
+        assert expected.lower() in answer.lower(), question
+        assert "http://" not in answer and "https://" not in answer
+
+
+
+def test_h27_answers_memory_and_consciousness_without_overclaiming():
+    from intent_classifier import classify_intent
+
+    memory = "¿Tienes memoria?"
+    consciousness = "¿Tienes conciencia?"
+    assert classify_intent(memory) == "META"
+    assert classify_intent(consciousness) == "META"
+    assert "almacenamiento local" in generar_respuesta(memory, "META", {}, [], [], [], {})
+    assert "No tengo conciencia" in generar_respuesta(consciousness, "META", {}, [], [], [], {})
