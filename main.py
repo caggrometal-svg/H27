@@ -338,7 +338,7 @@ async def chat(request: ChatRequest):
                 resultado["results"] = await asyncio.wait_for(
                     enrich_pages(resultado["results"], limit=4), timeout=8.0
                 )
-            except (asyncio.TimeoutError, Exception) as exc:
+            except Exception as exc:
                 print(json.dumps({
                     "event": "page_enrichment_failed",
                     "request_id": request_id,
@@ -358,15 +358,17 @@ async def chat(request: ChatRequest):
             claims.extend(extraer_claims(" ".join((title, snippet)), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         query_terms = set(construir_query(consulta, top_n=100).lower().split())
-        if ({"mrna", "arnm", "rnam"} & query_terms
-                and {"adn", "dna"} & query_terms):
-            principal_confianza = "vacuna ARNm no puede cambiar ADN humano no entra núcleo"
-        elif {"adn", "dna"} & query_terms:
-            principal_confianza = "ADN DNA ácido desoxirribonucleico deoxyribonucleic acid molécula molecule transporta carries información information genética genetic desarrollo development funcionamiento functioning organismo organism"
-        elif {"tierra", "plana"} <= query_terms:
+        if ({"mrna", "arnm", "rnam"} & query_terms) and ({"adn", "dna"} & query_terms):
             principal_confianza = (
-                "Earth shape oblate spheroid"
+                "vacuna mRNA ARNm DNA ADN humano modifica alterar cambia interactua nucleo"
             )
+        elif {"adn", "dna"} & query_terms:
+            principal_confianza = (
+                "ADN DNA ácido desoxirribonucleico deoxyribonucleic acid molécula molecule "
+                "información information genética genetic material hereditario hereditary"
+            )
+        elif {"tierra", "plana"} <= query_terms:
+            principal_confianza = "Earth Tierra forma shape flat plana esferoide spheroid geoid geoide"
         else:
             principal_confianza = consulta
         claims_para_confianza = claims
