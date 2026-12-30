@@ -326,6 +326,9 @@ jobs:
           python - <<'PY'
           import json
           q1, q2, q3, q4, q5, q6, q7, q8, q9 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 10)]
+          for index, payload in enumerate((q1, q2, q3, q4, q5, q6, q7, q8, q9), start=1):
+            assert isinstance(payload.get("confidence"), (int, float)), f"Q{index}: confidence must be numeric"
+            assert 0.0 <= payload["confidence"] <= 1.0, f"Q{index}: confidence outside [0,1]"
           assert q1["intent"] == "SALUDO" and q1["research_status"] == "skipped"
           assert q1["sources"] == [] and q1["claims"] == [] and q1["query"] == ""
           assert isinstance(q1["confidence"], (int, float)) and 0 <= q1["confidence"] <= 1 and "Hola." in q1["answer"]
