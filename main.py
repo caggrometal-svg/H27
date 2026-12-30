@@ -2,6 +2,7 @@
 import asyncio
 import os
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import httpx
 
 from intent_classifier import classify_intent
 from query_builder import construir_query
+import search_client
 from search_client import buscar
 from source_classifier import clasificar_url
 from claim_extractor import extraer_claims
@@ -227,6 +229,8 @@ def _consulta_con_contexto(pregunta, history):
 
 @app.post("/chat")
 async def chat(request: ChatRequest):
+    request_id = uuid.uuid4().hex
+    search_context_token = search_client.set_request_id(request_id)
     pregunta = request.message.strip()
     history = request.history[-12:]
     intent = classify_intent(pregunta)
@@ -275,8 +279,10 @@ async def chat(request: ChatRequest):
         "contradictions": conflictos[:6],
         "confidence": confianza if resultado.get("status") == "ok" else None,
     }
+    search_client.reset_request_id(search_context_token)
     return {
         "status": "ok", "intent": intent, "answer": respuesta,
+        "request_id": request_id, "provider": resultado.get("provider", "none"),
         "query": contexto_llm["query"],
         "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes_publicas] if mostrar_fuentes else []),
         "source_links": fuentes_publicas,

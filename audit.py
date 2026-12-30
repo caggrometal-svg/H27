@@ -75,6 +75,21 @@ async def run_audit():
     checks.append(await check("duckduckgo", duckduckgo))
     checks.append(await check("bing_rss", bing_rss))
 
+    async def fallback_chain():
+        async def forced_clawifi_failure(_query):
+            raise RuntimeError("audit_forced_clawifi_failure")
+        rows, provider, errors = await search_client._buscar_una(
+            "python 3.12 release notes",
+            "python 3.12 release notes",
+            clawifi_fn=forced_clawifi_failure,
+        )
+        urls = valid_urls(rows)
+        return {"provider": provider, "source_count": len(urls),
+                "sources": rows[:8], "errors": errors,
+                "passed": "WebRouter" in provider and len(urls) >= 1}
+
+    checks.append(await check("fallback_webrouter", fallback_chain))
+
     async def tor_proxy():
         proxy = os.getenv("H27_TOR_SOCKS_URL", tor_search.DEFAULT_TOR_SOCKS_URL)
         async with httpx.AsyncClient(proxy=proxy, timeout=30.0,

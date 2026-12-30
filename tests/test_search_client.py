@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from search_client import _DuckDuckGoParser, _filter_relevant, _items, _norm
 
 
@@ -166,3 +168,60 @@ def test_adn_search_rejects_unrelated_hola_vpn_result():
         "snippet": "Unblock websites with Hola VPN.",
     }]
     assert _filter_relevant(rows, "Qe es el adn?") == []
+
+
+def test_duckduckgo_retries_http_202_with_backoff(monkeypatch):
+    import httpx
+    import search_client
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = 0
+
+        async def get(self, *args, **kwargs):
+            self.calls += 1
+            request = httpx.Request("GET", "https://html.duckduckgo.com/html/")
+            if self.calls == 1:
+                return httpx.Response(202, request=request)
+            return httpx.Response(
+                200,
+                text='<a class="result__a" href="https://docs.python.org/3.12/">Python 3.12</a>',
+                request=request,
+            )
+
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+
+    monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
+    client = FakeClient()
+    rows = asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
+
+    assert client.calls == 2
+    assert sleeps == [0.5]
+    assert len(rows) == 1
+    assert rows[0]["url"] == "https://docs.python.org/3.12/"
+
+
+def test_duckduckgo_fails_after_three_persistent_202_responses(monkeypatch):
+    import httpx
+    import search_client
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = 0
+
+        async def get(self, *args, **kwargs):
+            self.calls += 1
+            request = httpx.Request("GET", "https://html.duckduckgo.com/html/")
+            return httpx.Response(202, request=request)
+
+    async def fake_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
+    client = FakeClient()
+    with pytest.raises(httpx.HTTPStatusError):
+        asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
+    assert client.calls == 3

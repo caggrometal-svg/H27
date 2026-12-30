@@ -1,8 +1,10 @@
 """Búsqueda web dual: Internet convencional + índice onion opcional por Tor."""
 import asyncio
+import contextvars
 import json
 import re
 import unicodedata
+import time
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -15,6 +17,42 @@ URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
 TOR_SEARCH_BUDGET_SECONDS = 18.0
+REQUEST_ID = contextvars.ContextVar("h27_search_request_id", default="-")
+
+
+def set_request_id(value):
+    return REQUEST_ID.set(str(value or "-"))
+
+
+def reset_request_id(token):
+    REQUEST_ID.reset(token)
+
+
+def _provider_log(provider, started, results=None, status="ok", error_type=None, extra=None):
+    record = {
+        "event": "search_provider_result",
+        "request_id": REQUEST_ID.get(),
+        "provider": provider,
+        "latency_ms": round((time.monotonic() - started) * 1000),
+        "source_count": len(results or []),
+        "status": status,
+        "error_type": error_type,
+    }
+    if extra:
+        record.update(extra)
+    print(json.dumps(record, ensure_ascii=False), flush=True)
+
+
+async def _observed(provider, operation):
+    started = time.monotonic()
+    try:
+        rows = await operation
+        _provider_log(provider, started, rows, "ok")
+        return rows
+    except Exception as exc:
+        _provider_log(provider, started, [], "error", type(exc).__name__)
+        raise
+
 
 SEARCH_STOPWORDS = set("""
 a al algo algunas algunos ante antes como con contra cual cuando de del desde donde
@@ -233,18 +271,44 @@ class _DuckDuckGoParser(HTMLParser):
 
 
 async def _duckduckgo(query, client):
-    response = await client.get(
-        "https://html.duckduckgo.com/html/",
-        params={"q": query},
-        headers={"User-Agent": USER_AGENT},
-    )
-    response.raise_for_status()
-    parser = _DuckDuckGoParser()
-    parser.feed(response.text)
-    return _norm(parser.results)
+    for attempt in range(3):
+        started = time.monotonic()
+        try:
+            response = await client.get(
+                "https://html.duckduckgo.com/html/",
+                params={"q": query},
+                headers={"User-Agent": USER_AGENT},
+            )
+            if response.status_code == 202:
+                _provider_log("DuckDuckGo", started, [], "retry_202",
+                               extra={"http_status": response.status_code, "attempt": attempt + 1})
+                if attempt == 2:
+                    raise httpx.HTTPStatusError(
+                        "DuckDuckGo returned HTTP 202 after three attempts",
+                        request=response.request, response=response,
+                    )
+                await asyncio.sleep(0.5 * (2 ** attempt))
+                continue
+            response.raise_for_status()
+            parser = _DuckDuckGoParser()
+            parser.feed(response.text)
+            rows = _norm(parser.results)
+            _provider_log("DuckDuckGo", started, rows, "ok",
+                           extra={"http_status": response.status_code, "attempt": attempt + 1})
+            return rows
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            _provider_log("DuckDuckGo", started, [], "retry_error", type(exc).__name__)
+            if attempt == 2:
+                raise
+            await asyncio.sleep(0.5 * (2 ** attempt))
+        except Exception as exc:
+            _provider_log("DuckDuckGo", started, [], "error", type(exc).__name__)
+            raise
+    return []
 
 
 async def _bing_rss(query, client):
+    started = time.monotonic()
     response = await client.get(
         "https://www.bing.com/search",
         params={"format": "rss", "q": query},
@@ -259,7 +323,12 @@ async def _bing_rss(query, client):
             "url": node.findtext("link", default=""),
             "snippet": node.findtext("description", default=""),
         })
-    return _norm(rows)
+    results = _norm(rows)
+    _provider_log("Bing RSS", started, results, "ok",
+                  extra={"http_status": response.status_code,
+                         "redirect_count": len(response.history),
+                         "final_url": str(response.url)})
+    return results
 
 
 async def _public_fallback(query):
@@ -268,7 +337,7 @@ async def _public_fallback(query):
                                  headers={"User-Agent": USER_AGENT}) as client:
         tasks = [
             asyncio.wait_for(_duckduckgo(query, client), timeout=12),
-            asyncio.wait_for(_bing_rss(query, client), timeout=12),
+            asyncio.wait_for(_observed("Bing RSS", _bing_rss(query, client)), timeout=12),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
     combined, providers = [], []
@@ -281,11 +350,12 @@ async def _public_fallback(query):
     return _norm(combined), "+".join(providers) or "none"
 
 
-async def _buscar_una(query, relevance_query=None):
+async def _buscar_una(query, relevance_query=None, clawifi_fn=None):
     relevance_query = relevance_query or query
     errors = []
+    clawifi_call = clawifi_fn or _clawifi
     try:
-        results = await asyncio.wait_for(_clawifi(query), timeout=14)
+        results = await asyncio.wait_for(_observed("Clawifi", clawifi_call(query)), timeout=14)
         results = _filter_relevant(results, relevance_query)
         if results:
             return results, "Clawifi", errors
@@ -295,7 +365,7 @@ async def _buscar_una(query, relevance_query=None):
 
     async def collect(search_query):
         outcomes = await asyncio.gather(
-            _webrouter(search_query),
+            _observed("WebRouter", _webrouter(search_query)),
             _public_fallback(search_query),
             return_exceptions=True,
         )
