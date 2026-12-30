@@ -113,6 +113,7 @@ function buildModelMessages(message,priorHistory,evidence){
    url:String(x.url||"").slice(0,1200),
    type:String(x.tipo||"").slice(0,40),
    page_status:String(x.page_status||"not_read").slice(0,40),
+   index_snippet:String(x.index_snippet||"").slice(0,400),
    snippet:String(x.snippet||"").slice(0,650)
   })),
   claims:(evidence.claims||[]).slice(0,6).map(x=>({
