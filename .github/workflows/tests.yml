@@ -181,7 +181,7 @@ jobs:
             if [ "$code" = "200" ]; then
               deployed=$(python -c "import json; print(json.load(open('/tmp/health.json')).get('deployment_commit') or '')")
               if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$GITHUB_SHA" "$deployed" && git merge-base --is-ancestor "$deployed" origin/main; then
-                python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('server_side_model_providers') == 0 and d.get('client_side_model_provider') == 'Groq (user-supplied session key)' and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer'"
+                python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('server_side_model_providers') == 1 and d.get('llm_provider') == 'Groq' and d.get('llm_model') == 'openai/gpt-oss-120b' and d.get('llm_key_persisted') is False and d.get('rate_limit_ip_source') == 'x-forwarded-for-first-hop-or-remote-peer'"
                 echo "Render LIVE with tested revision included: $deployed"
                 cat /tmp/health.json
                 break
