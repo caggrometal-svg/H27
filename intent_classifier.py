@@ -6,7 +6,7 @@ SALUDOS = {"hola", "holi", "hi", "hello", "buenas", "buenos dias",
            "buenas tardes", "buenas noches", "hey", "que tal", "como estas"}
 META = {
     "quien eres", "que haces", "como funcionas", "para que sirves",
-    "estas online", "estas conectado", "estas conectada", "sigues ahi",\n    "que sigue", "y ahora", "que hacemos ahora", "continuamos", "como seguimos",
+    "estas online", "estas conectado", "estas conectada", "sigues ahi",\n    "que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "que hacemos ahora", "continuamos", "como seguimos",
     "me entiendes", "funcionas", "estas disponible", "puedes hablar",
     "tu nombre", "como te llamas", "cual es tu nombre", "como te puedo llamar",
     "quien eres tu", "eres h27", "nombre tienes",
