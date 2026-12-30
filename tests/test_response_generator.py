@@ -155,7 +155,7 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
     assert "No puedo verificarlo con las fuentes disponibles." in answer
 
 
-def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
+def test_earth_shape_synthesis_uses_independent_geodesy_evidence():
     from response_generator import generar_respuesta
 
     fuentes = [
@@ -191,7 +191,7 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
     assert "esferoide oblato" in answer
 
 
-def test_earth_shape_does_not_claim_consensus_without_official_evidence():
+def test_earth_shape_does_not_claim_consensus_without_independent_sources():
     from response_generator import generar_respuesta
 
     fuentes = [{
