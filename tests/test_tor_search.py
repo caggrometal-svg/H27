@@ -116,3 +116,25 @@ def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
     assert "https://example.org" in urls
     assert "http://abc123.onion/" in urls
     assert "Ahmia/Tor" in result["provider"]
+
+def test_tor_timeout_does_not_break_conventional_results(monkeypatch):
+    import asyncio
+    import search_client
+
+    async def normal(_query):
+        return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
+                "DuckDuckGo", [])
+
+    async def slow_tor(_query):
+        await asyncio.sleep(1)
+        return {"status": "ok", "provider": "Ahmia/Tor", "results": []}
+
+    monkeypatch.setattr(search_client, "_buscar_una", normal)
+    monkeypatch.setattr(search_client, "buscar_tor", slow_tor)
+    monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
+    monkeypatch.setattr(search_client, "TOR_SEARCH_BUDGET_SECONDS", 0.01)
+
+    result = asyncio.run(search_client.buscar("test query"))
+    assert result["status"] == "ok"
+    assert result["results"][0]["url"] == "https://example.org"
+    assert result["tor_status"] == "unavailable"
