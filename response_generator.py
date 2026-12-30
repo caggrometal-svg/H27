@@ -49,7 +49,8 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
                 dominios.add(dominio)
     if len(dominios) >= 2:
         return True
-    # A global lexical score is not evidence for this individual claim.\n    return False
+    # A global lexical score is not evidence for this individual claim.
+    return False
 
 
 def _sintesis_fuente_oficial(fuentes):
@@ -111,7 +112,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         if claims_respaldo else _sintesis_fuente_oficial(fuentes))
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
-        return "\n".join(lineas)
+        return "
+".join(lineas)
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
