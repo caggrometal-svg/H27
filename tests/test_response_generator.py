@@ -163,7 +163,8 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
         [{"tipo": "contradiction"}],
         {"level": "MEDIA"},
     )
-    assert answer == "No puedo verificarlo con las fuentes disponibles."
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer
 
 
 def test_earth_shape_does_not_claim_consensus_without_official_evidence():
@@ -184,8 +185,7 @@ def test_earth_shape_does_not_claim_consensus_without_official_evidence():
         [{"tipo": "contradiction"}],
         {"level": "BAJA"},
     )
-    assert answer.startswith("La Tierra no es plana:")
-    assert "esferoide oblato" in answer
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
 
 
 def test_official_adn_definition_is_synthesized_without_extracted_claims():
