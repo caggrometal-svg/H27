@@ -351,21 +351,38 @@ async def chat(request: ChatRequest):
             principal_confianza = consulta
         claims_para_confianza = claims
         if ({ "mrna", "arnm", "rnam" } & query_terms) and ({ "adn", "dna" } & query_terms):
-            # La afirmación solo se considera verificable si hay claims extraídos
-            # y relacionados en ambos dominios oficiales independientes.
-            corroborated_hosts = set()
+            # Una fuente puede describir ARNm y ADN en frases distintas.
+            # Se combinan únicamente claims del mismo URL, nunca entre dominios.
+            claims_por_url = {}
+            host_por_url = {}
             for claim in claims:
-                claim_tokens = set(construir_query(str(claim.get("texto") or ""), top_n=100).split())
-                if not ({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & claim_tokens):
-                    continue
-                if not ({"adn", "dna"} & claim_tokens):
-                    continue
-                host = (urlparse(str(claim.get("fuente") or "")).hostname or "").lower()
+                url_claim = str(claim.get("fuente") or "")
+                host = (urlparse(url_claim).hostname or "").lower()
                 if host == "cdc.gov" or host.endswith(".cdc.gov"):
-                    corroborated_hosts.add("cdc.gov")
-                if host == "europa.eu" or host.endswith(".europa.eu"):
-                    corroborated_hosts.add("europa.eu")
-            if corroborated_hosts != {"cdc.gov", "europa.eu"}:
+                    host_key = "cdc.gov"
+                elif host == "europa.eu" or host.endswith(".europa.eu"):
+                    host_key = "europa.eu"
+                else:
+                    continue
+                claims_por_url.setdefault(url_claim, []).append(claim)
+                host_por_url[url_claim] = host_key
+            corroborated_hosts = set()
+            claims_compuestos = []
+            for url_claim, claims_fuente in claims_por_url.items():
+                texto_claims = " ".join(str(item.get("texto") or "") for item in claims_fuente)
+                claim_tokens = set(construir_query(texto_claims, top_n=100).split())
+                has_mrna = bool({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & claim_tokens)
+                has_adn = bool({"adn", "dna"} & claim_tokens)
+                if has_mrna and has_adn:
+                    corroborated_hosts.add(host_por_url[url_claim])
+                    claims_compuestos.append({
+                        "texto": texto_claims,
+                        "tipo": "ASSERTIVA",
+                        "fuente": url_claim,
+                    })
+            if corroborated_hosts == {"cdc.gov", "europa.eu"}:
+                claims_para_confianza = claims + claims_compuestos
+            else:
                 claims_para_confianza = []
         fuentes_para_confianza = fuentes
         if ({ "adn", "dna" } & query_terms) and not ({ "mrna", "arnm", "rnam" } & query_terms):
