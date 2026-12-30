@@ -94,6 +94,23 @@ def _dominio(url):
     return (urlparse(str(url or "")).hostname or "").lower().removeprefix("www.")
 
 
+_MULTI_LABEL_SUFFIXES = {
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
+    "org.au", "edu.au", "gov.au", "co.nz", "org.nz", "co.jp",
+    "com.br", "com.mx", "com.ar", "com.cl", "com.co", "co.in",
+    "com.sg", "com.tr", "com.cn", "com.tw", "com.hk",
+}
+
+
+def _dominio_independiente(url):
+    host = _dominio(url).rstrip(".")
+    labels = host.split(".")
+    if len(labels) <= 2:
+        return host
+    suffix = ".".join(labels[-2:])
+    return ".".join(labels[-3:]) if suffix in _MULTI_LABEL_SUFFIXES else suffix
+
+
 def _fuente_no_confiable(fuente):
     url = str((fuente or {}).get("url", "")).lower()
     host = _dominio(url)
@@ -113,11 +130,11 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     texto = _tokens_contenido(claim.get("texto", ""))
     if len(texto) < 4:
         return False
-    dominio_actual = _dominio(url)
+    dominio_actual = _dominio_independiente(url)
     dominios = {dominio_actual} if dominio_actual else set()
     for otro in claims:
         otro_url = str(otro.get("fuente", ""))
-        otro_dominio = _dominio(otro_url)
+        otro_dominio = _dominio_independiente(otro_url)
         if (not otro_dominio or otro_dominio == dominio_actual
                 or _fuente_no_confiable({"url": otro_url})):
             continue
@@ -133,7 +150,7 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
 
 def _sintesis_fuente_oficial(fuentes):
     for fuente in fuentes or []:
-        host = _dominio(fuente.get("url", ""))
+        host = _dominio_independiente(fuente.get("url", ""))
         titulo = str(fuente.get("title") or "").strip()
         if host == "ahmia.fi" or host.endswith(".ahmia.fi"):
             return (
