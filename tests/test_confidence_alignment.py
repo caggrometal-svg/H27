@@ -25,3 +25,23 @@ def test_source_alignment_uses_best_individual_claim_without_dilution():
     )
     assert result["fuentes_alineadas"] == 1
     assert result["score"] == 0.8
+
+
+def test_untrusted_sources_cannot_produce_high_confidence_by_agreement_alone():
+    urls = [
+        "https://one.example/security",
+        "https://two.example/security",
+        "https://three.example/security",
+        "https://four.example/security",
+    ]
+    claim = "Earth is an oblate spheroid."
+    claims = [{"texto": claim, "fuente": url} for url in urls]
+    sources = [{"url": url, "tipo": "DESCONOCIDA", "peso": 0.3} for url in urls]
+    result = puntuar_confianza(
+        claims, sources, [], claim_principal=claim,
+    )
+    assert result["agreement"] == 1.0
+    assert result["independence"] == 1.0
+    assert result["trust_factor"] == 0.3
+    assert result["score"] == 0.3
+    assert result["level"] == "BAJA"
