@@ -1,4 +1,4 @@
-from response_generator import _texto_relevante
+from response_generator import _texto_relevante, _sintesis_tierra_forma
 
 
 def test_adn_claim_relevance_rejects_company_name():
