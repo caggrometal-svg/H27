@@ -13,7 +13,8 @@ DEFAULT_AHMIA_ONION = (
     "http://juhanurmihxlp77nkq76byazcldy2hlmovfu2epvl5ankdibsot4csyd.onion"
 )
 USER_AGENT = "H27/2.3 (Tor research client)"
-TIMEOUT = httpx.Timeout(20.0, connect=12.0)
+DEFAULT_TOR_SOCKS_URL = "socks5h://127.0.0.1:19050"
+TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 
 def tor_enabled():
@@ -66,10 +67,16 @@ class _AhmiaParser(HTMLParser):
         self._inside_search_form = False
         self._current = None
         self._capture_snippet = False
+        self.result_markup_detected = False
+        self.explicit_no_results = False
+        self.page_text = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
+        element_id = (attrs.get("id") or "").lower()
+        if element_id in {"totalresults", "searchresults", "results", "didyoumean"}:
+            self.result_markup_detected = True
         if tag == "form" and attrs.get("id") == "searchForm":
             self._inside_search_form = True
         if tag == "input" and self._inside_search_form and attrs.get("type", "").lower() == "hidden":
@@ -77,6 +84,7 @@ class _AhmiaParser(HTMLParser):
                 self.token_name = attrs["name"]
                 self.token_value = attrs["value"]
         if tag == "li" and "result" in classes:
+            self.result_markup_detected = True
             self._inside_result = True
             self._current = {"title": "", "url": "", "snippet": ""}
         elif self._inside_result and tag == "a" and not self._inside_anchor:
@@ -103,6 +111,14 @@ class _AhmiaParser(HTMLParser):
             self._capture_snippet = False
 
     def handle_data(self, data):
+        if data and data.strip():
+            self.page_text.append(data.strip())
+            lowered = data.lower()
+            if any(marker in lowered for marker in (
+                "no results found", "no results", "no se encontraron resultados",
+                "sin resultados",
+            )):
+                self.explicit_no_results = True
         if not self._current:
             return
         if self._inside_anchor:
@@ -142,7 +158,15 @@ async def buscar_tor(query):
     if not query:
         return {"status": "unavailable", "provider": "Tor/Ahmia", "results": []}
 
-    proxy = os.getenv("H27_TOR_SOCKS_URL", "socks5h://127.0.0.1:9050").strip()
+    proxy = os.getenv("H27_TOR_SOCKS_URL", DEFAULT_TOR_SOCKS_URL).strip()
+    parsed_proxy = urlparse(proxy)
+    if (parsed_proxy.scheme not in {"socks5", "socks5h"}
+            or parsed_proxy.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or not parsed_proxy.port):
+        return {
+            "status": "unavailable", "provider": "Ahmia/Tor",
+            "results": [], "error": "invalid_local_socks_proxy",
+        }
     try:
         base = _onion_base_url()
         async with httpx.AsyncClient(
@@ -158,7 +182,7 @@ async def buscar_tor(query):
             if not token_parser.token_name or not token_parser.token_value:
                 return {
                     "status": "unavailable", "provider": "Ahmia/Tor",
-                    "results": [], "error": "search_token_unavailable",
+                    "results": [], "error": "ahmia_homepage_markup_changed",
                 }
             response = await client.get(
                 base + "/search/",
@@ -169,11 +193,16 @@ async def buscar_tor(query):
         parser = _AhmiaParser()
         parser.feed(response.text)
         results = _normalise_onion_results(parser.rows)
-        return {
-            "status": "ok" if results else "empty",
-            "provider": "Ahmia/Tor",
-            "results": results,
-        }
+        if results:
+            status, error = "ok", None
+        elif parser.result_markup_detected or parser.explicit_no_results:
+            status, error = "empty", None
+        else:
+            status, error = "unavailable", "ahmia_search_markup_unrecognized"
+        result = {"status": status, "provider": "Ahmia/Tor", "results": results}
+        if error:
+            result["error"] = error
+        return result
     except Exception as exc:
         return {
             "status": "unavailable",
