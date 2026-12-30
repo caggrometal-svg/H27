@@ -50,24 +50,30 @@ async def run_audit():
         return {"provider": "WebRouter", "source_count": len(urls),
                 "sources": rows[:8], "passed": len(urls) >= 1}
 
-    async def public_search():
+    async def duckduckgo():
         async with httpx.AsyncClient(
             timeout=search_client.TIMEOUT, follow_redirects=True,
             headers={"User-Agent": search_client.USER_AGENT},
         ) as client:
-            ddg = await search_client._duckduckgo("python 3.12 release notes", client)
-            bing = await search_client._bing_rss("python 3.12 release notes", client)
-        ddg_urls, bing_urls = valid_urls(ddg), valid_urls(bing)
-        return {
-            "duckduckgo": {"source_count": len(ddg_urls), "sources": ddg[:8],
-                           "passed": len(ddg_urls) >= 1},
-            "bing_rss": {"source_count": len(bing_urls), "sources": bing[:8],
-                         "passed": len(bing_urls) >= 3},
-        }
+            rows = await search_client._duckduckgo("python 3.12 release notes", client)
+        urls = valid_urls(rows)
+        return {"source_count": len(urls), "sources": rows[:8],
+                "passed": len(urls) >= 1}
+
+    async def bing_rss():
+        async with httpx.AsyncClient(
+            timeout=search_client.TIMEOUT, follow_redirects=True,
+            headers={"User-Agent": search_client.USER_AGENT},
+        ) as client:
+            rows = await search_client._bing_rss("python 3.12 release notes", client)
+        urls = valid_urls(rows)
+        return {"source_count": len(urls), "sources": rows[:8],
+                "passed": len(urls) >= 3}
 
     checks.append(await check("clawifi", clawifi))
     checks.append(await check("webrouter", webrouter))
-    checks.append(await check("public_search", public_search))
+    checks.append(await check("duckduckgo", duckduckgo))
+    checks.append(await check("bing_rss", bing_rss))
 
     async def tor_proxy():
         proxy = os.getenv("H27_TOR_SOCKS_URL", tor_search.DEFAULT_TOR_SOCKS_URL)
