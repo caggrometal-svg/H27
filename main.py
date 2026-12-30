@@ -6,6 +6,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -314,6 +315,26 @@ async def chat(request: ChatRequest):
          "peso": x.get("peso")}
         for x in fuentes[:8]
     ]
+    onion_sources = []
+    for source in fuentes:
+        try:
+            hostname = (urlparse(str(source.get("url") or "")).hostname or "").lower()
+        except ValueError:
+            hostname = ""
+        if hostname.endswith(".onion"):
+            onion_sources.append(source)
+    public_urls = {item["url"] for item in fuentes_publicas}
+    for source in onion_sources[:8]:
+        url = str(source.get("url") or "")[:2000]
+        if url and url not in public_urls:
+            fuentes_publicas.append({
+                "title": str(source.get("title") or "Fuente onion")[:300],
+                "url": url,
+                "snippet": str(source.get("snippet") or "")[:1800],
+                "tipo": str(source.get("tipo") or "DESCONOCIDA"),
+                "peso": source.get("peso"),
+            })
+            public_urls.add(url)
     contexto_llm = {
         "intent": intent,
         "research_status": resultado.get("status", "skipped"),
