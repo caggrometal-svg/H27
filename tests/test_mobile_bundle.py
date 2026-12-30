@@ -44,3 +44,14 @@ def test_hybrid_llm_configuration_is_session_scoped_and_uses_server_proxy():
     assert 'reasoning_effort' in backend
     assert 'include_reasoning' in backend
     assert 'X-Groq-API-Key' in backend
+
+
+def test_android_onion_links_are_routed_to_tor_browser_bridge():
+    app = Path("web/app.js").read_text()
+    workflow = Path(".github/workflows/build-apk.yml").read_text()
+
+    assert 'window.H27Native.openTor(u.href)' in app
+    assert 'u.hostname.toLowerCase().endsWith(".onion")' in app
+    assert 'org.torproject.torbrowser' in workflow
+    assert 'addJavascriptInterface' in workflow
+    assert 'Abrir servicio .onion con Tor Browser' in app
