@@ -78,7 +78,7 @@ function buildModelMessages(message,priorHistory,evidence){
  messages.push({role:"user",content:finalPrompt});
  return messages;
 }
-$("llm-test").addEventListener("click",async()=>{const key=groqInput.value.trim()||getGroqKey();if(!key.startsWith("gsk_")||key.length<24){setLlmStatus("Introduce primero una clave Groq válida.","error");return;}$("llm-test").disabled=true;setLlmStatus("Probando conexión segura con Groq…");try{const result=await requestGroq([{role:"system",content:"Responde exactamente: H27 conectado."},{role:"user",content:"Prueba de conexión."}],key);setLlmStatus("Conexión verificada · "+result.model+" · "+result.answer,"success");}catch(err){setLlmStatus(err.message,"error");}finally{$("llm-test").disabled=false;}});
+$("llm-test").addEventListener("click",async()=>{const entered=groqInput.value.trim();const key=entered||getGroqKey();if(!key.startsWith("gsk_")||key.length<24){setLlmStatus("Introduce primero una clave Groq válida.","error");return;}$("llm-test").disabled=true;setLlmStatus("Probando conexión segura con Groq…");try{const result=await requestGroq([{role:"user",content:"Responde exactamente: H27 conectado. Esta es una prueba técnica de conectividad."}],key);setLlmStatus("Conexión verificada · "+result.model+" · "+result.answer+(entered?" Pulsa ACTIVAR H27 IA para conservar la clave en esta sesión.":""),"success");}catch(err){setLlmStatus(err.message,"error");}finally{$("llm-test").disabled=false;}});
 health();
 setInterval(()=>{if(document.visibilityState==="visible")health();},4*60*1000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")health();});
