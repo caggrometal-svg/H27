@@ -20,12 +20,13 @@ def _jaccard(a, b):
 
 def _entidad_ancla(principal, contenido):
     """Alinea por nombres propios explícitos aunque el título de la fuente sea breve."""
-    nombres = re.findall(r"(?<!\\w)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}(?!\\w)", str(principal or ""))
+    nombres = []
+    for token in str(principal or "").split():
+        limpio = token.strip(".,:;!?()[]{}¿¡\"'“”")
+        if len(limpio) >= 4 and limpio[:1].isupper():
+            nombres.append(limpio.casefold())
     texto = str(contenido or "").casefold()
-    return any(
-        re.search(r"(?<!\\w)" + re.escape(nombre.casefold()) + r"(?!\\w)", texto)
-        for nombre in nombres
-    )
+    return any(nombre in texto for nombre in nombres)
 
 
 def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None):
