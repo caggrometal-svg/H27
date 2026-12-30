@@ -232,3 +232,18 @@ def test_groq_proxy_rejects_total_prompt_over_limit():
         ]},
     )
     assert response.status_code == 422
+
+
+def test_cors_allows_android_webview_origins():
+    client = TestClient(main.app)
+    for origin in ("https://localhost", "capacitor://localhost"):
+        response = client.options(
+            "/chat",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type,x-groq-api-key",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
