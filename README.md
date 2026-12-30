@@ -22,7 +22,7 @@ H27 es una IA híbrida: combina un modelo generativo de lenguaje con un núcleo 
 ## Limitaciones conocidas
 
 - GPT-OSS 120B es un modelo generativo; puede equivocarse, alucinar o interpretar mal una pregunta. El razonamiento alto mejora el análisis, pero no garantiza verdad.
-- La investigación lee texto de hasta cuatro páginas públicas y dos páginas .onion por consulta, cuando los transportes están disponibles. No ejecuta JavaScript ni descarga binarios; limita tamaño, redirecciones y destinos internos. No equivale a una auditoría completa de cada sitio.
+- La investigación lee hasta cuatro páginas públicas y dos páginas .onion por consulta, cuando los transportes están disponibles. Admite HTML, texto, JSON y CSV; todavía no extrae PDF ni ejecuta JavaScript. Limita tamaño, redirecciones y destinos internos. No equivale a una auditoría completa de cada sitio.
 - La puntuación de confianza Python es una heurística explicable, no una probabilidad científica.
 - La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia. Ahmia se clasifica como índice, no como autoridad ni fuente primaria.
 - Ninguna categoría (oficial, primaria, mediática, alternativa o corporativa) recibe credibilidad automática. Las afirmaciones factuales requieren corroboración entre dominios independientes; los subdominios de una misma organización cuentan como una sola procedencia.
