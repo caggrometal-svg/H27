@@ -29,6 +29,14 @@ def _tokens_contenido(texto):
 def _texto_relevante(texto, pregunta):
     consulta = _tokens_contenido(pregunta)
     contenido = _tokens_contenido(texto)
+    if {"tierra", "plana"} <= consulta:
+        grupo_tierra = {"tierra", "earth", "planet"}
+        grupo_forma = {
+            "forma", "shape", "spherical", "esferica", "esferoide",
+            "oblate", "spheroid", "geoide", "geoid", "geodesy",
+            "geodesia", "curvature", "curvatura",
+        }
+        return bool(grupo_tierra & contenido) and bool(grupo_forma & contenido)
     if {"adn", "dna"} & consulta:
         grupo_molecular = {"adn", "dna"}
         if {"mrna", "vacuna", "modifica", "modificar"} & consulta:
