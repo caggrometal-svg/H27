@@ -315,3 +315,51 @@ def test_probe_socks_requires_valid_socks5_handshake(monkeypatch):
     assert result == "active"
     assert writer.sent == b"\x05\x01\x00"
     assert writer.closed
+
+
+def test_ahmia_keeps_successful_variants_when_another_query_times_out(monkeypatch):
+    import asyncio
+    import httpx
+    import tor_search
+
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+
+    class FakeResponse:
+        status_code = 200
+        text = '<ul><li class="result"><a href="http://abc123.onion/">Security research</a><p>Cybersecurity tools.</p></li></ul>'
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self):
+            self.queries = []
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, url, params=None):
+            if not url.endswith("/search/"):
+                return type("Landing", (), {
+                    "status_code": 200,
+                    "text": '<form id="searchForm"><input type="hidden" name="csrf" value="abc"></form>',
+                    "raise_for_status": lambda self: None,
+                })()
+            query = params["q"]
+            self.queries.append(query)
+            if query == "security":
+                request = httpx.Request("GET", url)
+                raise httpx.ReadTimeout("one variant timed out", request=request)
+            return FakeResponse()
+
+    fake = FakeClient()
+
+    async def socks_active(_proxy):
+        return "active"
+
+    monkeypatch.setattr(tor_search, "_probe_socks", socks_active)
+    monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: fake)
+    result = asyncio.run(tor_search.buscar_tor("servicios de seguridad informática"))
+    assert result["status"] == "ok"
+    assert result["query_error_count"] == 1
+    assert result["query_attempts"] == 4
+    assert result["onion_url_count"] == 1
