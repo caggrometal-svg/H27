@@ -322,9 +322,10 @@ jobs:
           run_query Q6 "Tu nombre ?"
           run_query Q7 "H9la"
           run_query Q8 "Tus cualidades?"
+          run_query Q9 "Busca servicios ocultos relacionados con seguridad informática"
           python - <<'PY'
           import json
-          q1, q2, q3, q4, q5, q6, q7, q8 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 9)]
+          q1, q2, q3, q4, q5, q6, q7, q8, q9 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 10)]
           assert q1["intent"] == "SALUDO" and q1["research_status"] == "skipped"
           assert q1["sources"] == [] and q1["claims"] == [] and q1["query"] == ""
           assert q1["confidence"] is None and "Hola." in q1["answer"]
@@ -356,6 +357,12 @@ jobs:
           assert q6["intent"] == "META" and "Soy H27" in q6["answer"] and q6["sources"] == []
           assert q7["intent"] == "SALUDO" and q7["answer"] == "Hola. ¿Qué quieres revisar?"
           assert q8["intent"] == "META" and q8["research_status"] == "skipped"
+          onion_urls = [
+              source["url"] for source in q9["source_links"]
+              if ".onion" in source["url"].lower()
+          ]
+          print("Q9_TOR_STATUS", q9["tor_status"], "ONION_URLS", onion_urls)
+          assert q9["tor_status"] == "ok" and len(onion_urls) >= 1
           assert q8["sources"] == [] and "Puedo analizar consultas" in q8["answer"]
           print("Q1-Q8 production conversational, relevance and source assertions passed")
           PY

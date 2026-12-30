@@ -68,3 +68,44 @@ def test_claims_from_same_source_are_not_cross_source_contradictions():
 def test_ahmia_is_classified_as_its_official_project_domain():
     assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "OFICIAL"
     assert source_classifier.clasificar_url("https://example.onion/")["tipo"] == "DESCONOCIDA"
+
+
+def test_chat_exposes_onion_sources_even_after_eight_conventional_sources(monkeypatch):
+    import asyncio
+    from fastapi.testclient import TestClient
+    import main
+
+    class FakeRedis:
+        async def eval(self, script, numkeys, key, ttl):
+            return 1
+
+    async def fake_search(_query):
+        rows = [{
+            "title": f"Conventional source {index}",
+            "url": f"https://source{index}.example.org/article",
+            "snippet": "security information and research",
+        } for index in range(10)]
+        rows.append({
+            "title": "Hidden security service",
+            "url": "http://securitytest123.onion/",
+            "snippet": "security service information",
+        })
+        return {
+            "status": "ok",
+            "provider": "Bing RSS",
+            "results": rows,
+            "tor_status": "ok",
+            "tor_error": None,
+        }
+
+    monkeypatch.setattr(main, "redis_client", FakeRedis())
+    monkeypatch.setattr(main, "classify_intent", lambda _message: "CONSULTA")
+    monkeypatch.setattr(main, "buscar", fake_search)
+    monkeypatch.setattr(main, "generar_respuesta", lambda *args, **kwargs: "ok")
+    monkeypatch.setattr(main, "puntuar_confianza", lambda *args, **kwargs: {"level": "MEDIA"})
+
+    client = TestClient(main.app)
+    response = client.post("/chat", json={"message": "Busca servicios de seguridad informática"})
+    assert response.status_code == 200
+    urls = [source["url"] for source in response.json()["source_links"]]
+    assert "http://securitytest123.onion/" in urls
