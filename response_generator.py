@@ -181,6 +181,21 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
 
     if not cdc or not europa:
         return None
+
+    # Cada dominio oficial debe aportar una afirmación extraída relacionada.
+    claims_by_url = {}
+    for claim in claims or []:
+        claims_by_url.setdefault(str(claim.get("fuente") or ""), []).append(
+            _tokens_contenido(claim.get("texto") or "")
+        )
+    for source in (cdc, europa):
+        source_url = str(source.get("url") or "")
+        if not any(
+            ({"adn", "dna"} & tokens)
+            and ({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & tokens)
+            for tokens in claims_by_url.get(source_url, [])
+        ):
+            return None
     return (
         "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
         "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
@@ -205,6 +220,8 @@ def _sintesis_tierra_forma(pregunta, fuentes, claims=None):
             for claim in (claims or [])
             if str(claim.get("fuente") or "") == url
         )
+        if not claim_text.strip():
+            continue
         evidencia = " ".join((
             str(fuente.get("title") or ""),
             str(fuente.get("snippet") or ""),
