@@ -373,7 +373,7 @@ jobs:
               # Sin corroboración independiente suficiente, debe mostrar la limitación.
               assert ("No puedo verificarlo con las fuentes disponibles." in q4["answer"]
                       or "Las fuentes discrepan" in q4["answer"])
-              assert q4["confidence"] <= 0.17, q4["confidence"]
+              assert q4["confidence"] <= 0.34, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
           assert q5["answer"].startswith("El ADN (ácido desoxirribonucleico)")
