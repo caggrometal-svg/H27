@@ -52,23 +52,16 @@ jobs:
       - name: Run unit tests
         run: |
           PYTHONPATH=. pytest -q
-          matches=$(git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml' ':(exclude)README.md' || true)
-          echo "GREP: git grep -niE 'groq|openrouter|gemini|openai|anthropic|huggingface|llm' -- . ':(exclude).github/workflows/tests.yml'"
-          if [ -z "$matches" ]; then
-            echo "GREP_OUTPUT: no matches"
-            echo "UNJUSTIFIED_MATCHES=0"
-          else
-            printf '%s\n' "$matches"
-            echo "UNJUSTIFIED_MATCHES=$(printf '%s\n' "$matches" | wc -l)"
-            exit 1
-          fi
-          grep -Fq 'H27 no utiliza modelos de lenguaje externos. Todo el razonamiento se ejecuta en código Python auditable.' README.md
-          grep -q '^## Arquitectura' README.md
-          grep -q '^## Independencia' README.md
-          grep -q '^## Limitaciones conocidas' README.md
-          grep -q 'no posee comprensión semántica avanzada' README.md
-          grep -q 'no equivalen a verificar el documento original completo' README.md
-          grep -q 'no una probabilidad científica' README.md
+          grep -Fq 'openai/gpt-oss-120b' main.py
+          grep -Fq '"reasoning_effort": "high"' main.py
+          grep -Fq 'X-Groq-API-Key' main.py
+          grep -Fq 'python-research-orchestrator' main.py
+          grep -Fq 'sessionStorage.setItem(GROQ_KEY,value)' web/app.js
+          grep -Fq 'apiUrl("/llm/chat")' web/app.js
+          ! grep -Fq 'localStorage.setItem(GROQ_KEY' web/app.js
+          grep -Fq '## Clave API y seguridad' README.md
+          grep -Fq 'no una probabilidad científica' README.md
+          grep -Fq 'no implementa persistencia de la clave' README.md
 
   dependency-audit:
     name: npm and Python dependency audits
