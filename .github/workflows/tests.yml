@@ -356,10 +356,12 @@ jobs:
           assert len(types) >= 2, types
           assert {"OFICIAL", "PRIMARIA"} & types, types
           assert "SÍNTESIS H27" in q4["answer"]
+          assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+          assert "convergen parcialmente" not in q4["answer"]
           assert q4["confidence"] is not None
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
-          assert "ADN" in q5["answer"].upper() or "DNA" in q5["answer"].upper()
+          assert q5["answer"].startswith("El ADN (ácido desoxirribonucleico)")
           assert q6["intent"] == "META" and "Soy H27" in q6["answer"] and q6["sources"] == []
           assert q7["intent"] == "SALUDO" and q7["answer"] == "Hola. ¿Qué quieres revisar?"
           print("Q1-Q7 production conversational, relevance and source assertions passed")
