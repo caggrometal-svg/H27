@@ -184,3 +184,37 @@ def test_onion_reader_extracts_json_data_as_text():
     assert result["page_status"] == "tor_read"
     assert '"dataset":"geodesy"' in result["page_text"]
     assert '"value":42' in result["page_text"]
+
+
+def test_onion_reader_extracts_bounded_pdf_text(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class FakePage:
+        def extract_text(self):
+            return "Primary research report: measurements and methods."
+
+    class FakeReader:
+        def __init__(self, stream, strict=False):
+            self.is_encrypted = False
+            self.pages = [FakePage()]
+
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=FakeReader))
+
+    async def handler(request):
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/pdf"},
+            content=b"%PDF-1.4 bounded fixture",
+            request=request,
+        )
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await page_reader.read_onion_page(
+                "http://hiddenservice123.onion/report.pdf", client=client
+            )
+
+    result = asyncio.run(run())
+    assert result["page_status"] == "tor_read"
+    assert "Primary research report" in result["page_text"]
