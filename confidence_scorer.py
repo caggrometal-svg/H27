@@ -19,6 +19,23 @@ def _jaccard(a, b):
     return len(ta & tb) / len(union) if union else 0.0
 
 
+_MULTI_LABEL_SUFFIXES = {
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
+    "org.au", "edu.au", "gov.au", "co.nz", "org.nz", "co.jp",
+    "com.br", "com.mx", "com.ar", "com.cl", "com.co", "co.in",
+    "com.sg", "com.tr", "com.cn", "com.tw", "com.hk",
+}
+
+
+def _independence_domain(host):
+    host = str(host or "").lower().removeprefix("www.").rstrip(".")
+    labels = host.split(".")
+    if len(labels) <= 2:
+        return host
+    suffix = ".".join(labels[-2:])
+    return ".".join(labels[-3:]) if suffix in _MULTI_LABEL_SUFFIXES else suffix
+
+
 def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
                       intent="FACTUAL"):
     """Calcula confianza FACTUAL; META es fija y no depende de fuentes."""
@@ -51,11 +68,11 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         # individual de esa fuente, sin cambiar el umbral de alineación.
         j = max((_jaccard(principal, claim) for claim in contenido_claims), default=0.0)
         aligned = bool(contenido_claims and j > UMBRAL_ALINEACION)
-        domain = (urlparse(url).hostname or "").lower()
+        domain = _independence_domain(urlparse(url).hostname or "")
         if aligned:
             alineadas.append(fuente)
             if domain:
-                domains.add(domain.removeprefix("www."))
+                domains.add(domain)
             reason = f"claim_alineado: jaccard {j:.3f}"
         else:
             reason = "sin_claim_verificable" if not contenido_claims else f"claim_no_alineado: jaccard {j:.3f}"
