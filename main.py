@@ -84,7 +84,7 @@ class ChatRequest(BaseModel):
 
 class LLMMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
-    content: StrictStr = Field(min_length=1, max_length=12000)
+    content: StrictStr = Field(min_length=1, max_length=20000)
 
     @field_validator("content")
     @classmethod
@@ -99,8 +99,8 @@ class LLMRequest(BaseModel):
 
     @model_validator(mode="after")
     def bound_total_prompt_size(self):
-        if sum(len(item.content) for item in self.messages) > 40000:
-            raise ValueError("total prompt exceeds 40000 characters")
+        if sum(len(item.content) for item in self.messages) > 30000:
+            raise ValueError("total prompt exceeds 30000 characters")
         return self
 
 
