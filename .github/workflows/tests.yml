@@ -337,7 +337,7 @@ jobs:
           else:
               assert q3["answer"].startswith("La Tierra no es plana:")
               assert "esferoide oblato" in q3["answer"]
-              assert q3["confidence"] is not None
+              assert q3["llm_context"]["confidence"] is not None
               assert {"OFICIAL", "PRIMARIA"} & {source["tipo"] for source in q3["source_links"]}
           assert q4["research_status"] == "ok" and "CONTRASTE DE FUENTES" in q4["answer"]
           types = {source["tipo"] for source in q4["sources"]}
