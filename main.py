@@ -178,7 +178,7 @@ async def health():
 
 @app.get("/ready")
 async def ready():
-    return {"status": "ready", "app": "H27", "engine": "heuristic-python"}
+    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator", "llm_provider": "Groq optional"}
 
 
 def _consulta_con_contexto(pregunta, history):
