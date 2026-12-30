@@ -287,7 +287,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if intent == "META":
         categoria = tipo_meta(pregunta)
         if categoria == "IDENTIDAD":
-            return "Soy H27. No soy un modelo generativo: mi motor actual está implementado en Python y aplica reglas explícitas para clasificar consultas, contrastar resultados y comunicar incertidumbre."
+            return ("Soy H27, una IA conversacional híbrida. Cuando Groq está conectado utilizo "
+                    "GPT-OSS 120B; Python gestiona la búsqueda, el contexto y la evidencia. "
+                    "Si el proveedor no está disponible, utilizo un motor local heurístico.")
         if categoria == "CAPACIDADES":
             normalizada = unicodedata.normalize("NFD", pregunta.lower())
             normalizada = "".join(c for c in normalizada if unicodedata.category(c) != "Mn")
@@ -303,9 +305,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             normalizada = "".join(c for c in normalizada if unicodedata.category(c) != "Mn")
             if "conciencia" in normalizada:
                 return "No tengo conciencia, experiencias subjetivas ni sentimientos. Genero respuestas mediante reglas de software."
-            return ("No tengo comprensión humana ni razonamiento general equivalente al de un "
-                    "modelo de lenguaje. Mi motor actual es heurístico: puede fallar al interpretar "
-                    "frases ambiguas, extraer afirmaciones o evaluar fuentes.")
+            return ("No tengo conciencia ni comprensión humana. Cuando el modelo generativo está "
+                    "desconectado, el modo local es heurístico y puede fallar al interpretar frases "
+                    "ambiguas, extraer afirmaciones o evaluar fuentes.")
         if categoria == "CONEXION":
             return ("Puedo responder dentro de esta sesión. Eso no demuestra que la búsqueda web "
                     "o Tor estén disponibles; su estado se informa por separado en cada consulta.")
@@ -324,9 +326,17 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if resultados.get("status") != "ok":
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
-    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
-    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims, confianza)
-    sintesis_adn = _sintesis_adn_definicion(pregunta_referencia, fuentes, claims)
+    contradicciones_reales = [
+        item for item in (contradicciones or [])
+        if item.get("tipo") != "temporal_variation"
+        and item.get("claim_a") and item.get("claim_b")
+    ]
+    if contradicciones_reales:
+        sintesis_vacuna_mrna = sintesis_tierra = sintesis_adn = None
+    else:
+        sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
+        sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims, confianza)
+        sintesis_adn = _sintesis_adn_definicion(pregunta_referencia, fuentes, claims)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
     if sintesis_tierra is not None and not solicita_fuentes(pregunta):
@@ -363,7 +373,10 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                 c for c in claims_respaldo if c.get("fuente") in fuentes_alineadas
             ]
         variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
-        contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
+        contradicciones_reales = [
+            x for x in contradicciones
+            if x.get("tipo") != "temporal_variation" and x.get("claim_a") and x.get("claim_b")
+        ]
         if variaciones and not contradicciones_reales:
             variacion = max(variaciones, key=lambda x: max(x.get("timestamp_a", ""), x.get("timestamp_b", "")))
             reciente = variacion["claim_b"] if variacion.get("timestamp_b", "") >= variacion.get("timestamp_a", "") else variacion["claim_a"]
@@ -392,14 +405,17 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             if item.get("aplica") and item.get("fuente")
         }
         claims = [c for c in claims if c.get("fuente") in aligned_sources]
+    contradicciones_reales = [
+        x for x in contradicciones
+        if x.get("tipo") != "temporal_variation" and x.get("claim_a") and x.get("claim_b")
+    ]
+    if contradicciones_reales:
+        return "Las fuentes discrepan. No hay base suficiente para una conclusión firme."
     if not claims:
         if claims_originales:
             return "No encontré información relevante para tu consulta."
         return RESPUESTA_NO_VERIFICABLE
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
-    contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
-    if contradicciones_reales:
-        return "Las fuentes discrepan. No hay base suficiente para una conclusión firme."
     if variaciones:
         variacion = max(variaciones, key=lambda x: max(x.get("timestamp_a", ""), x.get("timestamp_b", "")))
         a, b = variacion["claim_a"], variacion["claim_b"]
