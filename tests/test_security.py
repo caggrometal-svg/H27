@@ -82,16 +82,17 @@ def test_get_health_is_not_limited_by_chat_counter():
     assert client.post("/chat", headers=headers, json={"message": "hola"}).status_code == 429
 
 
-def test_rate_limit_fails_closed_when_redis_is_unavailable():
+def test_rate_limit_uses_memory_fallback_when_redis_is_unavailable(monkeypatch):
     class BrokenRedis:
         async def eval(self, *args):
             raise main.RedisError("connection unavailable")
 
-    main.redis_client = BrokenRedis()
+    monkeypatch.setattr(main, "redis_client", BrokenRedis())
+    monkeypatch.setattr(main, "RATE_LIMIT_STORE_MODE", "redis")
     client = TestClient(main.app)
     response = client.post("/chat", json={"message": "hola"})
-    assert response.status_code == 503
-    assert response.json()["error"] == "rate_limit_storage_unavailable"
+    assert response.status_code == 200
+    assert main.RATE_LIMIT_STORE_MODE == "memory_fallback"
 
 
 def test_groq_proxy_uses_transient_key_and_pins_model(monkeypatch):
