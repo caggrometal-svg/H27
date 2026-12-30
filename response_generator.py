@@ -35,10 +35,12 @@ def _texto_relevante(texto, pregunta):
         "tokio": {"tokio", "tokyo"},
         "tokyo": {"tokyo", "tokio"},
     }
-    expanded = set()
-    for token in consulta:
-        expanded.update(aliases.get(token, {token}))
-    return bool(expanded and expanded.intersection(contenido))
+    matched_concepts = sum(
+        1 for token in consulta
+        if aliases.get(token, {token}).intersection(contenido)
+    )
+    required = 1 if len(consulta) <= 1 else 2
+    return matched_concepts >= required
 
 
 def _pregunta_de_referencia(pregunta, history):
@@ -119,7 +121,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         if "nombre" in p or "llamas" in p or "who are you" in p or "what is your name" in p or "what's your name" in p:
             return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
         if "online" in p or "conect" in p:
-            return "Sí, estoy disponible. Recibí tu mensaje y el servidor está respondiendo ahora. ¿Qué necesitas revisar?"
+            return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
         if any(x in p for x in ("que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "continuamos", "como seguimos")):
             return "Dime qué tema quieres revisar. Puedo continuar desde el contexto de esta conversación."
         if "entiend" in p:
@@ -146,7 +148,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             )
         ]
         if not fuentes_relevantes:
-            return "No encontré información relevante para tu consulta."
+            if len(_tokens_contenido(pregunta)) >= 2:
+            return RESPUESTA_NO_VERIFICABLE
+        return "No encontré información relevante para tu consulta."
         from perspective_builder import construir_perspectiva
         lineas = ["CONTRASTE DE FUENTES"]
         for f in fuentes_relevantes[:6]:
