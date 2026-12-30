@@ -81,7 +81,7 @@ def _query_terms(query):
         "ocultos": {"ocultos", "hidden"},
         "onion": {"onion", "tor"},
         "tierra": {"tierra", "earth", "planet"},
-        "plana": {"plana", "flat"},
+        "plana": {"plana", "flat", "spherical", "esferica", "esferoide", "oblate", "spheroid", "geoide", "geoid", "geodesy", "geodesia", "curvature", "curvatura"},
     }
     concepts = []
     adn_groups = [
@@ -488,6 +488,14 @@ async def buscar(query):
         searches = [
             "ADN ácido desoxirribonucleico definición genética site:genome.gov",
             "DNA deoxyribonucleic acid definition genetics",
+        ]
+    elif re.search(r"\btierra\s+plana\b", query, re.I):
+        relevance_query = (
+            query + " forma shape esferoide esférica oblate spheroid geoide geoid geodesia"
+        )
+        searches = [
+            "evidencia científica forma de la Tierra esferoide geoide geodesia NASA NOAA",
+            "Earth shape oblate spheroid geoid geodesy scientific evidence NASA NOAA",
         ]
     else:
         searches = [
