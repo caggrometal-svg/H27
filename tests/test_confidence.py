@@ -78,5 +78,6 @@ def test_named_entity_in_query_aligns_official_source():
         [], [source], [], claim_principal="Busca fuentes verificables sobre Ahmia, el buscador de servicios onion"
     )
     assert result["fuentes_alineadas"] == 1
-    assert result["breakdown"][0]["aplica"] is True
-    assert result["score"] == 0.65
+    assert result["breakdown"][0]["aplica"] is False
+    assert "entidad_ancla" in result["breakdown"][0]["razon"]
+    assert result["score"] == 0.5
