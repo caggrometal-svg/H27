@@ -7,6 +7,60 @@ PATRONES_NO_CONFIABLES = ("parodia", "satira", "onion", "fringe", "conspiracy")
 TIPOS_RESPALDO_DIRECTO = {"OFICIAL", "PRIMARIA", "CORPORATIVA"}
 RESPUESTA_NO_VERIFICABLE = "No puedo verificarlo con las fuentes disponibles."
 
+_CONTENT_STOPWORDS = set("""
+a al algo algunas algunos ante antes como con contra cual cuando de del desde donde
+dos el ella ellas ellos en entre era eres es esa esas ese esta estaba estado estas este
+esto fue fueron ha habia han hasta hay la las le les lo los mas me mi mis mucha muchas
+mucho muchos muy nada ni no nos o os otra otras otro otros para pero poca poco por
+porque que quien se sea ser si sin sobre su sus te tiene tienen toda todas todo todos
+tu tus un una unas uno unos y ya busca buscar dame muestra fuentes fuente enlaces
+referencias evidencia consulta consultar investiga revisar sobre
+""".split())
+
+
+def _tokens_contenido(texto):
+    value = unicodedata.normalize("NFKD", str(texto or "").lower())
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    return {t for t in re.findall(r"[a-z0-9]{3,}", value) if t not in _CONTENT_STOPWORDS}
+
+
+def _texto_relevante(texto, pregunta):
+    consulta = _tokens_contenido(pregunta)
+    contenido = _tokens_contenido(texto)
+    aliases = {
+        "adn": {"adn", "dna"},
+        "dna": {"dna", "adn"},
+        "tierra": {"tierra", "earth", "planet"},
+        "earth": {"earth", "tierra", "planet"},
+        "tokio": {"tokio", "tokyo"},
+        "tokyo": {"tokyo", "tokio"},
+    }
+    expanded = set()
+    for token in consulta:
+        expanded.update(aliases.get(token, {token}))
+    return bool(expanded and expanded.intersection(contenido))
+
+
+def _pregunta_de_referencia(pregunta, history):
+    pregunta_referencia = _pregunta_de_referencia(pregunta, history)
+    if solicita_fuentes(pregunta):
+        fuentes_relevantes = [
+            f for f in (fuentes or [])
+            if _texto_relevante(
+                " ".join((str(f.get("title") or ""), str(f.get("snippet") or ""))),
+                pregunta_referencia,
+            )
+        ]
+        if not fuentes_relevantes:
+            return "No encontré información relevante para tu consulta."
+        for item in reversed(history or []):
+            if isinstance(item, dict) and item.get("role") == "user":
+                content = item.get("content")
+                if isinstance(content, str) and content.strip() and not solicita_fuentes(content):
+                    return content
+    return pregunta
+
+
 
 def solicita_fuentes(texto):
     s = unicodedata.normalize("NFD", texto.lower())
@@ -95,11 +149,12 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if solicita_fuentes(pregunta):
         from perspective_builder import construir_perspectiva
         lineas = ["CONTRASTE DE FUENTES"]
-        for f in fuentes[:6]:
+        for f in fuentes_relevantes[:6]:
             titulo = f.get("title") or "Fuente"
             tipo = "NO_CONFIABLE" if _fuente_no_confiable(f) else f.get("tipo", "DESCONOCIDA")
             lineas.append(f"- [{tipo}] {titulo}: {f.get('url', '')}")
-        claims_respaldo = [c for c in claims if _respaldo_claim(c, fuentes, confianza, claims)]
+        claims_relevantes = [c for c in claims if _texto_relevante(c.get("texto", ""), pregunta_referencia)]
+        claims_respaldo = [c for c in claims_relevantes if _respaldo_claim(c, fuentes_relevantes, confianza, claims_relevantes)]
         variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
         contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
         if variaciones and not contradicciones_reales:
@@ -117,6 +172,10 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "\n".join(lineas)
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
+    # A trusted domain cannot make an unrelated claim answer the user's question.
+    claims = [c for c in claims if _texto_relevante(c.get("texto", ""), pregunta)]
+    if not claims:
+        return "No encontré información relevante para tu consulta."
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
     contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
     if contradicciones_reales:
