@@ -16,3 +16,10 @@ def test_android_uses_bundled_interface_and_remote_api():
     assert "setInterval" in app
     assert "assembleDebug" in workflow
     assert "identity-20261230" not in workflow
+
+
+def test_conversational_answers_are_not_labeled_as_web_search():
+    app = Path("web/app.js").read_text()
+    assert 'metadata.research_status==="skipped"' in app
+    assert '"Conversación local · sin búsqueda web"' in app
+    assert '"TOR · no consultado"' in app
