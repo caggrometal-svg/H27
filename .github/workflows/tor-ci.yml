@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feat/tor-dual-search-render
+  pull_request:
+    branches:
+      - fix/mobile-composer-web-search
 
 permissions:
   contents: read
@@ -28,6 +31,6 @@ jobs:
         env:
           PYTHONPATH: .
           H27_TOR_ENABLED: "false"
-        run: pytest -q
+        run: pytest -q -ra
       - name: Build Render Docker image
         run: docker build --tag h27-tor-ci .
