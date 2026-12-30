@@ -75,7 +75,7 @@ class _AhmiaParser(HTMLParser):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
         element_id = (attrs.get("id") or "").lower()
-        if element_id in {"totalresults", "searchresults", "results", "didyoumean"}:
+        if element_id in {"totalresults", "searchresults", "results", "didyoumean", "noresults"}:
             self.result_markup_detected = True
         if tag == "form" and attrs.get("id") == "searchForm":
             self._inside_search_form = True
@@ -115,7 +115,7 @@ class _AhmiaParser(HTMLParser):
             self.page_text.append(data.strip())
             lowered = data.lower()
             if any(marker in lowered for marker in (
-                "no results found", "no results", "no se encontraron resultados",
+                "no results found", "couldn't find results", "no results", "no se encontraron resultados",
                 "sin resultados",
             )):
                 self.explicit_no_results = True
