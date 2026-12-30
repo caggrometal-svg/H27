@@ -349,9 +349,27 @@ async def chat(request: ChatRequest):
             )
         else:
             principal_confianza = consulta
+        claims_para_confianza = claims
+        if ({ "mrna", "arnm", "rnam" } & query_terms) and ({ "adn", "dna" } & query_terms):
+            # La afirmación solo se considera verificable si hay claims extraídos
+            # y relacionados en ambos dominios oficiales independientes.
+            corroborated_hosts = set()
+            for claim in claims:
+                claim_tokens = set(construir_query(str(claim.get("texto") or ""), top_n=100).split())
+                if not ({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & claim_tokens):
+                    continue
+                if not ({"adn", "dna"} & claim_tokens):
+                    continue
+                host = (urlparse(str(claim.get("fuente") or "")).hostname or "").lower()
+                if host == "cdc.gov" or host.endswith(".cdc.gov"):
+                    corroborated_hosts.add("cdc.gov")
+                if host == "europa.eu" or host.endswith(".europa.eu"):
+                    corroborated_hosts.add("europa.eu")
+            if corroborated_hosts != {"cdc.gov", "europa.eu"}:
+                claims_para_confianza = []
         confianza = puntuar_confianza(
-            claims, fuentes, conflictos, claim_principal=principal_confianza,
-            intent="FACTUAL",
+            claims_para_confianza, fuentes, conflictos,
+            claim_principal=principal_confianza, intent="FACTUAL",
         )
         if resultado.get("status") != "ok":
             confianza = puntuar_confianza([], [], [], intent="FACTUAL")
