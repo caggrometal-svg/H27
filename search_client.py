@@ -39,6 +39,8 @@ def _query_terms(query):
         "servicios": {"servicios", "services"},
         "ocultos": {"ocultos", "hidden"},
         "onion": {"onion", "tor"},
+        "tierra": {"tierra", "earth", "planet"},
+        "plana": {"plana", "flat"},
     }
     return [aliases.get(token, {token}) for token in tokens if token not in SEARCH_STOPWORDS]
 
@@ -60,7 +62,9 @@ def _filter_relevant(items, query):
             if any(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", haystack)
                    for term in variants):
                 matched += 1
-        required = 1 if len(concepts) == 1 else 2
+        # Queries of one or two concepts must not lose useful results because
+        # an index translates only one of the terms or uses a close synonym.
+        required = 1 if len(concepts) <= 2 else 2
         if matched >= required:
             relevant.append(item)
     return relevant
@@ -285,27 +289,40 @@ async def _buscar_una(query, relevance_query=None):
     except Exception as exc:
         errors.append("Clawifi: " + type(exc).__name__)
 
-    fallbacks = await asyncio.gather(
-        _webrouter(query),
-        _public_fallback(query),
-        return_exceptions=True,
-    )
-    webrouter_result, public_result = fallbacks
-    if not isinstance(webrouter_result, Exception):
-        webrouter_result = _filter_relevant(webrouter_result, relevance_query)
-    if not isinstance(webrouter_result, Exception) and webrouter_result:
-        return webrouter_result, "WebRouter", errors
-    if isinstance(webrouter_result, Exception):
-        errors.append("WebRouter: " + type(webrouter_result).__name__)
-    if not isinstance(public_result, Exception):
-        rows, provider = public_result
-        rows = _filter_relevant(rows, relevance_query)
-        if rows:
-            return rows, provider, errors
-    else:
-        errors.append("buscadores públicos: " + type(public_result).__name__)
-    return [], "none", errors
+    async def collect(search_query):
+        outcomes = await asyncio.gather(
+            _webrouter(search_query),
+            _public_fallback(search_query),
+            return_exceptions=True,
+        )
+        web_rows, public_result = outcomes
+        combined, providers = [], []
+        if isinstance(web_rows, Exception):
+            errors.append("WebRouter: " + type(web_rows).__name__)
+        else:
+            web_rows = _filter_relevant(web_rows, relevance_query)
+            if web_rows:
+                combined.extend(web_rows)
+                providers.append("WebRouter")
+        if isinstance(public_result, Exception):
+            errors.append("buscadores públicos: " + type(public_result).__name__)
+        else:
+            public_rows, public_provider = public_result
+            public_rows = _filter_relevant(public_rows, relevance_query)
+            if public_rows:
+                combined.extend(public_rows)
+                if public_provider and public_provider != "none":
+                    providers.extend(public_provider.split("+"))
+        return _norm(combined), list(dict.fromkeys(providers))
 
+    rows, providers = await collect(query)
+    # Expanded search strings can over-constrain smaller public indexes. If
+    # they return nothing, retry once with the user's exact wording.
+    if not rows and query.strip() != relevance_query.strip():
+        rows, providers = await collect(relevance_query)
+    if rows:
+        return rows, "+".join(providers) or "none", errors
+    return [], "none", errors
 
 async def buscar(query):
     query = " ".join(str(query or "").split())[:500]
