@@ -27,3 +27,12 @@ The Earth's shape can be described as an oblate spheroid."""
     assert claims
     assert claims[0]["texto"].startswith("The Earth's shape")
     assert "Research question:" not in claims[0]["texto"]
+
+
+def test_claim_extractor_discards_pdf_table_of_contents_noise():
+    snippet = (
+        "47 © FUOC • PID_00269891 Fundamentos de seguridad informática "
+        "3.2.1. La autenticación 47 3.2.2. La autorización 49"
+    )
+    claims = extraer_claims(snippet, {"url": "https://example.org/security.pdf"})
+    assert claims == []
