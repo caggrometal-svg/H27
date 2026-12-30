@@ -61,7 +61,8 @@ jobs:
           ! grep -Fq 'localStorage.setItem(GROQ_KEY' web/app.js
           grep -Fq '## Clave API y seguridad' README.md
           grep -Fq 'no una probabilidad científica' README.md
-          grep -Fq 'no implementa persistencia de la clave' README.md
+          grep -Fq 'no la persiste' README.md
+          grep -Fq 'H27_GROQ_API_KEY' README.md
 
   dependency-audit:
     name: npm and Python dependency audits
