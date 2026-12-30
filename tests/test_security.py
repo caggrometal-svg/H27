@@ -162,3 +162,15 @@ def test_chat_exposes_bounded_context_for_llm_without_key_material():
     assert payload["llm_context"]["research_status"] == "skipped"
     assert payload["llm_context"]["sources"] == []
     assert "api_key" not in payload and "key" not in payload
+
+
+def test_health_reports_hybrid_architecture_without_server_stored_model_key():
+    client = TestClient(main.app)
+    response = client.get("/health")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "python-research-orchestrator"
+    assert payload["server_side_model_providers"] == 0
+    assert payload["client_side_model_provider"] == "Groq (user-supplied session key)"
+    assert payload["client_llm_api_key_required"] is True
+    assert "GROQ_API_KEY" not in payload
