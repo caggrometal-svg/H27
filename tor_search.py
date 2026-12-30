@@ -159,10 +159,15 @@ async def buscar_tor(query):
         return {"status": "unavailable", "provider": "Tor/Ahmia", "results": []}
 
     proxy = os.getenv("H27_TOR_SOCKS_URL", DEFAULT_TOR_SOCKS_URL).strip()
-    parsed_proxy = urlparse(proxy)
+    try:
+        parsed_proxy = urlparse(proxy)
+        proxy_port = parsed_proxy.port
+    except ValueError:
+        proxy_port = None
+        parsed_proxy = urlparse("")
     if (parsed_proxy.scheme not in {"socks5", "socks5h"}
             or parsed_proxy.hostname not in {"127.0.0.1", "localhost", "::1"}
-            or not parsed_proxy.port):
+            or not proxy_port):
         return {
             "status": "unavailable", "provider": "Ahmia/Tor",
             "results": [], "error": "invalid_local_socks_proxy",
