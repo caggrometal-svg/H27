@@ -30,11 +30,18 @@ def _texto_relevante(texto, pregunta):
     consulta = _tokens_contenido(pregunta)
     contenido = _tokens_contenido(texto)
     if {"adn", "dna"} & consulta:
-        grupos_adn = (
-            {"adn", "dna"},
-            {"acido", "desoxirribonucleico", "genetic", "genetica"},
-        )
-        return sum(1 for grupo in grupos_adn if grupo & contenido) == 2
+        grupo_molecular = {"adn", "dna"}
+        if {"mrna", "vacuna", "modifica", "modificar"} & consulta:
+            grupo_contexto = {
+                "mrna", "vacuna", "modifica", "modificar", "modify",
+                "modifies", "alter", "altera", "cambia", "changes",
+            }
+        else:
+            grupo_contexto = {
+                "acido", "desoxirribonucleico", "genetic", "genetica",
+                "hereditary", "hereditaria", "material",
+            }
+        return bool(grupo_molecular & contenido) and bool(grupo_contexto & contenido)
     aliases = {
         "adn": {"adn", "dna"},
         "dna": {"dna", "adn"},
