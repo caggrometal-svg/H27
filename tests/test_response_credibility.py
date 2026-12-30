@@ -76,21 +76,32 @@ def test_unrelated_result_is_not_returned_even_when_its_domain_is_official():
     assert answer == "No encontré información relevante para tu consulta."
 
 
-def test_adn_claim_is_relevant_to_adn_question():
-    claim = {
-        "texto": "El ADN almacena la información genética de los seres vivos.",
-        "fuente": "https://example.gov/adn",
+def test_adn_claim_is_relevant_when_two_domains_corroborate_the_definition():
+    url_a = "https://example.gov/adn"
+    url_b = "https://independent-lab.org/dna"
+    claim_a = {
+        "texto": "El ácido desoxirribonucleico (ADN) es la molécula que almacena información genética.",
+        "fuente": url_a,
+    }
+    claim_b = {
+        "texto": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information.",
+        "fuente": url_b,
     }
     answer = response_generator.generar_respuesta(
         "Qe es el adn?",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}],
-        [claim],
+        [
+            {"url": url_a, "tipo": "OFICIAL", "title": "Definición de ADN",
+             "snippet": claim_a["texto"]},
+            {"url": url_b, "tipo": "DESCONOCIDA", "title": "DNA definition",
+             "snippet": claim_b["texto"]},
+        ],
+        [claim_a, claim_b],
         [],
-        {"level": "ALTA"},
+        {"level": "MEDIA"},
     )
-    assert answer == claim["texto"]
+    assert answer.startswith("El ADN (ácido desoxirribonucleico)")
 
 
 def test_source_request_uses_previous_topic_from_history():
@@ -136,18 +147,27 @@ def test_unaligned_official_source_is_not_synthesized_as_convergent_evidence():
     assert "convergen parcialmente" not in answer
 
 
-def test_english_dna_claim_is_rendered_in_spanish_for_spanish_question():
-    claim = {
-        "texto": "DNA is the hereditary material in humans and almost all other organisms.",
-        "fuente": "https://example.gov/dna",
+def test_english_dna_claim_is_rendered_in_spanish_after_independent_corroboration():
+    url_a = "https://example.gov/dna"
+    url_b = "https://independent-lab.org/dna"
+    claim_a = {
+        "texto": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information.",
+        "fuente": url_a,
+    }
+    claim_b = {
+        "texto": "El ácido desoxirribonucleico (ADN) es la molécula que almacena información genética.",
+        "fuente": url_b,
     }
     answer = response_generator.generar_respuesta(
         "¿Qué es el ADN?",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}],
-        [claim],
+        [
+            {"url": url_a, "tipo": "OFICIAL", "title": "DNA definition", "snippet": claim_a["texto"]},
+            {"url": url_b, "tipo": "DESCONOCIDA", "title": "ADN", "snippet": claim_b["texto"]},
+        ],
+        [claim_a, claim_b],
         [],
-        {"level": "BAJA"},
+        {"level": "MEDIA"},
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
