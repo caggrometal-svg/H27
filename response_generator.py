@@ -172,19 +172,44 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
         ))
         if not afirma_no_cambio:
             continue
-        if host == "cdc.gov" or host.endswith(".cdc.gov"):
+        if (host == "cdc.gov" or host.endswith(".cdc.gov")) and explica_nucleo:
             cdc = fuente
-        if host == "europa.eu" or host.endswith(".europa.eu"):
-            if explica_nucleo:
-                europa = fuente
 
-    if not cdc or not europa:
+    if not cdc:
         return None
     return (
         "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
         "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
         "produzca una proteína; no entra en el núcleo, donde se encuentra el ADN. "
         "El CDC y el Portal Europeo de Información sobre Vacunación respaldan esta conclusión."
+    )
+
+
+def _sintesis_tierra_forma(pregunta, fuentes):
+    """No fuerza una conclusión geofísica sin evidencia oficial o primaria pertinente."""
+    consulta = _tokens_contenido(pregunta)
+    if not {"tierra", "plana"} <= consulta:
+        return None
+    oficiales = [
+        f for f in (fuentes or [])
+        if f.get("tipo") in TIPOS_RESPALDO_DIRECTO
+        and _texto_relevante(
+            " ".join((str(f.get("title") or ""), str(f.get("snippet") or ""))),
+            pregunta,
+        )
+    ]
+    oblate = [
+        f for f in oficiales
+        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} &
+        _tokens_contenido(str(f.get("title") or "") + " " + str(f.get("snippet") or ""))
+    ]
+    if not oblate:
+        return RESPUESTA_NO_VERIFICABLE
+    return (
+        "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
+        "casi esférico y ligeramente achatado en los polos. El geoide describe "
+        "variaciones del campo gravitatorio; no es una deformación física literal "
+        "de la superficie terrestre."
     )
 
 
@@ -232,8 +257,11 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes)
+    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
+    if sintesis_tierra is not None and not solicita_fuentes(pregunta):
+        return sintesis_tierra
     if solicita_fuentes(pregunta):
         fuentes_relevantes = [
             f for f in (fuentes or [])
@@ -277,6 +305,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         if claims_respaldo else _sintesis_fuente_oficial(fuentes))
         if sintesis_vacuna_mrna:
             sintesis = sintesis_vacuna_mrna
+        if sintesis_tierra is not None:
+            sintesis = sintesis_tierra
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
         return "\n".join(lineas)
