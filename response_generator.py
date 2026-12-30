@@ -139,7 +139,7 @@ def _sintesis_fuente_oficial(fuentes):
         titulo = str(fuente.get("title") or "").strip()
         if host == "ahmia.fi" or host.endswith(".ahmia.fi"):
             return (
-                f"La fuente oficial consultada es Ahmia — {titulo} ({fuente.get('url', '')}). "
+                f"El índice consultado es Ahmia — {titulo} ({fuente.get('url', '')}). "
                 "El título la identifica como un buscador de servicios ocultos de Tor. "
                 "Esto no verifica la seguridad ni la legitimidad de los sitios .onion encontrados."
             )
@@ -152,12 +152,12 @@ def _es_consulta_vacuna_mrna_adn(pregunta):
 
 
 def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
-    """Conclusión directa solo si CDC aporta evidencia explícita sobre ADN y núcleo."""
+    """Conclusión directa solo con corroboración entre dominios independientes."""
     if not _es_consulta_vacuna_mrna_adn(pregunta):
         return None
 
-    cdc = None
-    europa = None
+    corroborating_sources = {}
+    nucleus_mechanism_supported = False
     for fuente in fuentes or []:
         host = _dominio(fuente.get("url", ""))
         texto = unicodedata.normalize(
@@ -173,16 +173,11 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
             r"(?:arnm|rnam|mrna).{0,180}(?:no entra|no ingresa|no accede).{0,80}(?:nucleo|nucleus)",
             texto,
         ))
-        if not afirma_no_cambio:
-            continue
-        if (host == "cdc.gov" or host.endswith(".cdc.gov")):
-            if afirma_no_cambio:
-                cdc = fuente
-        if host == "europa.eu" or host.endswith(".europa.eu"):
-            if afirma_no_cambio and explica_nucleo:
-                europa = fuente
+        if host and afirma_no_cambio:
+            corroborating_sources[host] = fuente
+        nucleus_mechanism_supported = nucleus_mechanism_supported or explica_nucleo
 
-    if not cdc or not europa:
+    if len(corroborating_sources) < 2 or not nucleus_mechanism_supported:
         return None
 
     # Cada dominio oficial debe aportar una afirmación extraída relacionada.
@@ -208,13 +203,13 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
 
 
 def _sintesis_adn_definicion(pregunta, fuentes, claims=None):
-    """Define ADN solo cuando una fuente primaria/oficial aporta la definición molecular."""
+    """Define ADN solo cuando dos dominios independientes aportan evidencia molecular."""
     tokens = _tokens_contenido(pregunta)
     if not ({"adn", "dna"} & tokens) or ({"mrna", "arnm", "rnam"} & tokens):
         return None
+    corroborating_domains = set()
     for fuente in fuentes or []:
-        if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
-            continue
+        host = _dominio(fuente.get("url", ""))
         evidencia = " ".join((
             str(fuente.get("title") or ""),
             str(fuente.get("snippet") or ""),
@@ -230,22 +225,24 @@ def _sintesis_adn_definicion(pregunta, fuentes, claims=None):
         tiene_nombre = "desoxirribonucleico" in normalizada or "deoxyribonucleic" in normalizada
         tiene_definicion = bool(re.search(r"\b(molecula|molecule)\b", normalizada))
         tiene_funcion = bool(re.search(r"\b(informacion genetica|genetic information|genetic instructions)\b", normalizada))
-        if tiene_adn and tiene_nombre and tiene_definicion and tiene_funcion:
-            return (
-                "El ADN (ácido desoxirribonucleico) es la molécula que almacena y "
-                "transmite la información genética de los seres vivos."
-            )
+        if host and tiene_adn and tiene_nombre and tiene_definicion and tiene_funcion:
+            corroborating_domains.add(host)
+    if len(corroborating_domains) >= 2:
+        return (
+            "El ADN (ácido desoxirribonucleico) es la molécula que almacena y "
+            "transmite la información genética de los seres vivos."
+        )
     return None
 
 
 def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
-    """Sintetiza la forma terrestre si una fuente oficial/primaria la describe directamente."""
+    """Sintetiza la forma terrestre solo con corroboración entre dominios distintos."""
     consulta = _tokens_contenido(pregunta)
     if not {"tierra", "plana"} <= consulta:
         return None
+    corroborating_domains = set()
     for fuente in fuentes or []:
-        if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
-            continue
+        host = _dominio(fuente.get("url", ""))
         evidencia = " ".join((
             str(fuente.get("title") or ""),
             str(fuente.get("snippet") or ""),
@@ -258,12 +255,14 @@ def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
         if not _texto_relevante(evidencia, pregunta):
             continue
         tokens = _tokens_contenido(evidencia)
-        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & tokens:
-            return (
-                "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
-                "casi esférico y ligeramente achatado en los polos. El geoide describe "
-                "variaciones del campo gravitatorio terrestre."
-            )
+        if host and ({"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & tokens):
+            corroborating_domains.add(host)
+    if len(corroborating_domains) >= 2:
+        return (
+            "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
+            "casi esférico y ligeramente achatado en los polos. El geoide describe "
+            "variaciones del campo gravitatorio terrestre."
+        )
     return RESPUESTA_NO_VERIFICABLE
 
 
