@@ -176,3 +176,32 @@ def test_chat_meta_intents_return_fixed_meta_confidence(monkeypatch):
         data = response.json()
         assert data["confidence"] == 0.5
         assert data["confidence_details"]["intent"] == "META"
+
+
+
+def test_mrna_dna_query_without_extracted_claims_is_not_verified():
+    sources = [
+        {"url": "https://www.cdc.gov/example", "tipo": "OFICIAL",
+         "title": "mRNA vaccines do not change DNA", "snippet": "mRNA does not alter DNA"},
+        {"url": "https://vaccination-info.europa.eu/example", "tipo": "OFICIAL",
+         "title": "mRNA does not enter nucleus", "snippet": "mRNA does not enter the nucleus"},
+    ]
+    answer = response_generator.generar_respuesta(
+        "la vacuna mRNA modifica el ADN humano", "CONSULTA",
+        {"status": "ok"}, sources, [], [], {"score": 0.0, "level": "BAJA"}
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
+
+
+def test_earth_shape_query_without_extracted_claims_is_not_verified():
+    sources = [{
+        "url": "https://science.nasa.gov/earth/",
+        "tipo": "OFICIAL",
+        "title": "Earth shape oblate spheroid",
+        "snippet": "Earth is an oblate spheroid.",
+    }]
+    answer = response_generator.generar_respuesta(
+        "la tierra es plana", "CONSULTA", {"status": "ok"},
+        sources, [], [], {"score": 0.0, "level": "BAJA"}
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
