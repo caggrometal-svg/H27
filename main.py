@@ -461,6 +461,7 @@ async def chat(request: ChatRequest):
         "socks_status": resultado.get("socks_status", "disabled"),
         "tor_http_status": resultado.get("tor_http_status"),
         "query_attempts": int(resultado.get("query_attempts", 0) or 0),
+        "tor_query_error_count": int(resultado.get("tor_query_error_count", 0) or 0),
         "onion_url_count": int(resultado.get("onion_url_count", 0) or 0),
         "tor_indexed_url_count": int(resultado.get("tor_indexed_url_count", 0) or 0),
         "tor_rejected_url_count": int(resultado.get("tor_rejected_url_count", 0) or 0),
