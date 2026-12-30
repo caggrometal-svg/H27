@@ -132,24 +132,32 @@ async def read_page(url, client=None):
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
             if not await _resolve_public_host(parsed.hostname, port):
                 return {"page_status": "blocked", "page_text": ""}
-            response = await client.get(current, follow_redirects=False)
-            if response.status_code in {301, 302, 303, 307, 308}:
-                location = response.headers.get("location")
-                if not location or redirect_count >= MAX_REDIRECTS:
-                    return {"page_status": "redirect_limit", "page_text": ""}
-                current = urljoin(str(response.url), location)
-                continue
-            response.raise_for_status()
-            content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-            if content_type not in ALLOWED_CONTENT_TYPES:
-                return {"page_status": "unsupported_content_type", "page_text": ""}
-            raw = bytearray()
-            async for chunk in response.aiter_bytes():
-                raw.extend(chunk)
-                if len(raw) > MAX_BYTES:
-                    return {"page_status": "page_too_large", "page_text": ""}
-            encoding = response.encoding or "utf-8"
-            body = bytes(raw).decode(encoding, errors="replace")
+            async with client.stream("GET", current, follow_redirects=False) as response:
+                if response.status_code in {301, 302, 303, 307, 308}:
+                    location = response.headers.get("location")
+                    if not location or redirect_count >= MAX_REDIRECTS:
+                        return {"page_status": "redirect_limit", "page_text": ""}
+                    current = urljoin(str(response.url), location)
+                    continue
+                response.raise_for_status()
+                content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if content_type not in ALLOWED_CONTENT_TYPES:
+                    return {"page_status": "unsupported_content_type", "page_text": ""}
+                content_length = response.headers.get("content-length")
+                if content_length:
+                    try:
+                        if int(content_length) > MAX_BYTES:
+                            return {"page_status": "page_too_large", "page_text": ""}
+                    except ValueError:
+                        pass
+                raw = bytearray()
+                async for chunk in response.aiter_bytes():
+                    raw.extend(chunk)
+                    if len(raw) > MAX_BYTES:
+                        return {"page_status": "page_too_large", "page_text": ""}
+                encoding = response.encoding or "utf-8"
+                body = bytes(raw).decode(encoding, errors="replace")
+                final_url = str(response.url)
             if content_type == "text/plain":
                 title, text = "", " ".join(body.split())[:MAX_TEXT]
             else:
@@ -160,7 +168,7 @@ async def read_page(url, client=None):
                 "page_status": "read" if text else "empty",
                 "page_title": title,
                 "page_text": text,
-                "page_url": str(response.url),
+                "page_url": final_url,
                 "page_content_type": content_type,
             }
         return {"page_status": "redirect_limit", "page_text": ""}
@@ -169,7 +177,6 @@ async def read_page(url, client=None):
     finally:
         if owns_client:
             await client.aclose()
-
 
 async def enrich_pages(rows, limit=4):
     """Amplía solo resultados web públicos; los fallos individuales no abortan la búsqueda."""
