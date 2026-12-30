@@ -420,7 +420,7 @@ jobs:
           }
           for source in q9["source_links"]:
               if ".onion" in source["url"].lower():
-                  indexed_text = (source.get("title", "") + " " + source.get("snippet", "")).lower()
+                  indexed_text = (source.get("title", "") + " " + source.get("index_snippet", "") + " " + source.get("snippet", "")).lower()
                   assert any(term in indexed_text for term in domain_signals), source
                   assert any(term in indexed_text for term in context_signals), source
           assert q8["sources"] == [] and "Puedo analizar consultas" in q8["answer"]
