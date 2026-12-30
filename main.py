@@ -20,8 +20,8 @@ from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="H27 — Motor escéptico propio", version="2.1.0",
-              description="Motor heurístico Python auditable; sin inferencia externa.")
+app = FastAPI(title="H27 — IA híbrida", version="3.0.0",
+              description="Orquestación Python de investigación y evidencia con modelo generativo opcional en cliente.")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -100,9 +100,12 @@ async def js():
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
             "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
-            "engine": "heuristic-python", "external_model_providers": 0,
+            "engine": "python-research-orchestrator",
+            "server_side_model_providers": 0,
+            "client_side_model_provider": "Groq (user-supplied session key)",
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
-            "api_keys_required": False, "web_search": "Clawifi MCP with WebRouter fallback",
+            "api_keys_required": False, "client_llm_api_key_required": True,
+            "web_search": "Clawifi MCP with WebRouter fallback",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
@@ -148,16 +151,41 @@ async def chat(request: ChatRequest):
         pregunta, intent, resultado, fuentes, claims, conflictos, confianza, history=history
     )
     mostrar_fuentes = solicita_fuentes(pregunta)
+    fuentes_publicas = [
+        {"title": str(x.get("title") or "Fuente")[:300],
+         "url": str(x.get("url") or "")[:2000],
+         "snippet": str(x.get("snippet") or "")[:1800],
+         "tipo": str(x.get("tipo") or "DESCONOCIDA"),
+         "peso": x.get("peso")}
+        for x in fuentes[:8]
+    ]
+    contexto_llm = {
+        "intent": intent,
+        "research_status": resultado.get("status", "skipped"),
+        "research_provider": resultado.get("provider", "none"),
+        "tor_status": resultado.get("tor_status", "disabled"),
+        "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
+        "sources": fuentes_publicas,
+        "claims": [
+            {"text": str(x.get("texto") or "")[:700],
+             "source": str(x.get("fuente") or "")[:2000]}
+            for x in claims[:12]
+        ],
+        "contradictions": conflictos[:6],
+        "confidence": confianza if resultado.get("status") == "ok" else None,
+    }
     return {
         "status": "ok", "intent": intent, "answer": respuesta,
-        "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
-        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes] if mostrar_fuentes else []),
+        "query": contexto_llm["query"],
+        "sources": ([{**x, **{k: x.get(k) for k in ("tipo", "peso")}} for x in fuentes_publicas] if fuentes else []),
         "claims": claims[:16] if mostrar_fuentes else [],
         "contradictions": conflictos[:8] if mostrar_fuentes else [],
         "confidence": confianza if mostrar_fuentes else None,
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
         "tor_status": resultado.get("tor_status", "disabled"),
-        "engine": "heuristic-python", "external_models_configured": False,
+        "engine": "python-research-orchestrator",
+        "llm_provider": "Groq", "llm_model": "openai/gpt-oss-120b",
+        "llm_context": contexto_llm,
     }
 
 
