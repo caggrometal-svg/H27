@@ -13,3 +13,10 @@ def test_adn_claim_relevance_accepts_molecular_definition():
         "El ácido desoxirribonucleico (ADN) almacena información genética.",
         "Qué es el ADN?",
     )
+
+
+def test_mrna_vaccine_claims_remain_relevant_to_dna_question():
+    assert _texto_relevante(
+        "La vacuna mRNA no modifica el ADN humano.",
+        "La vacuna mRNA modifica el ADN humano, dame fuentes",
+    )
