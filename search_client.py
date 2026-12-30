@@ -334,6 +334,12 @@ async def buscar(query):
         return {"status": "unavailable", "provider": "none", "results": [],
                 "error": "La consulta de búsqueda está vacía."}
 
+    tor_task = (
+        asyncio.create_task(asyncio.wait_for(
+            buscar_tor(query), timeout=TOR_SEARCH_BUDGET_SECONDS
+        )) if tor_enabled() else None
+    )
+
     searches = [
         query + " sitio oficial documentación fuente primaria",
         query + " análisis independiente crítica experiencia usuarios",
@@ -361,12 +367,11 @@ async def buscar(query):
             if len(combined) >= 12:
                 break
 
-    if tor_enabled():
+    if tor_task is not None:
         try:
-            # Tor must never hold the conventional search response indefinitely.
-            tor_result = await asyncio.wait_for(
-                buscar_tor(query), timeout=TOR_SEARCH_BUDGET_SECONDS
-            )
+            # Tor runs alongside conventional search; its 18-second budget starts
+            # at query time, not after the public search providers have finished.
+            tor_result = await tor_task
         except asyncio.TimeoutError:
             tor_result = {
                 "status": "unavailable", "provider": "Tor/Ahmia",
