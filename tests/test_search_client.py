@@ -92,3 +92,15 @@ def test_irrelevant_clawifi_results_fall_through_to_relevant_webrouter(monkeypat
     )
     assert provider == "WebRouter"
     assert rows[0]["url"] == "https://ahmia.fi/"
+
+
+def test_relevance_filter_does_not_accept_unrelated_onion_url():
+    from search_client import _filter_relevant
+    rows = [
+        {"title": "Redirection help for adults", "url": "http://example.onion/",
+         "snippet": "Support and referral information for adults."},
+        {"title": "Ahmia — Search Tor Hidden Services", "url": "https://ahmia.fi/",
+         "snippet": "Search hidden services on the Tor network."},
+    ]
+    filtered = _filter_relevant(rows, "ahmia buscador servicios onion")
+    assert [row["url"] for row in filtered] == ["https://ahmia.fi/"]
