@@ -41,7 +41,7 @@ def test_hybrid_llm_configuration_is_session_scoped_and_uses_server_proxy():
     assert 'if(key)headers["X-Groq-API-Key"]=key' in app
     assert 'role:"system",content:SYSTEM_PROMPT' in app
     assert 'priorHistory.slice(-6)' in app
-    assert 'slice(0,12000)' in app
+    assert 'slice(0,10000)' in app
     assert 'healthRetryDelay' in app
     assert 'healthInFlight' in app
     assert 'rateLimitDegraded' in app
