@@ -101,6 +101,9 @@ def test_chat_exposes_onion_sources_even_after_eight_conventional_sources(monkey
     monkeypatch.setattr(main, "redis_client", FakeRedis())
     monkeypatch.setattr(main, "classify_intent", lambda _message: "CONSULTA")
     monkeypatch.setattr(main, "buscar", fake_search)
+    async def fake_enrich(rows, limit=4):
+        return rows
+    monkeypatch.setattr(main, "enrich_pages", fake_enrich)
     monkeypatch.setattr(main, "generar_respuesta", lambda *args, **kwargs: "ok")
     monkeypatch.setattr(main, "puntuar_confianza", lambda *args, **kwargs: {"level": "MEDIA"})
 
