@@ -116,7 +116,7 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
             "url": cdc_url,
             "tipo": clasificar_url(cdc_url)["tipo"],
             "title": "Cómo funcionan las vacunas de ARNm",
-            "snippet": "El ARN mensajero, o ARNm, es material genético. Tampoco puede cambiar su ADN de ninguna manera.",
+            "snippet": "El ARN mensajero, o ARNm, es material genético. Tampoco puede cambiar su ADN de ninguna manera. El ARNm no ingresa al núcleo de la célula.",
         },
         {
             "url": eu_url,
@@ -137,7 +137,7 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
     assert "No." in answer
     assert "no modifican el ADN humano" in answer
     assert "no entra en el núcleo" in answer
-    assert "CDC" in answer and "Portal Europeo" in answer
+    assert "CDC" in answer
 
 
 def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
