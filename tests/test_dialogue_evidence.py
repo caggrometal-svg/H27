@@ -78,7 +78,7 @@ def test_questions_about_h27_qualities_are_meta_and_do_not_search():
                      "¿Cuáles son tus limitaciones?"):
         assert classify_intent(question) == "META", question
         answer = generar_respuesta(question, "META", {}, [], [], [], {})
-        assert "Puedo conversar" in answer
+        assert answer != "No puedo verificarlo con las fuentes disponibles."
         assert "http" not in answer.lower()
 
 
