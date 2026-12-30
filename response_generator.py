@@ -393,12 +393,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         }
         claims = [c for c in claims if c.get("fuente") in aligned_sources]
     if not claims:
-        if len(_tokens_contenido(pregunta)) >= 2:
-            return RESPUESTA_NO_VERIFICABLE
-        if any(not _respaldo_claim(c, fuentes, confianza, claims_originales)
-               for c in claims_originales):
-            return RESPUESTA_NO_VERIFICABLE
-        return "No encontré información relevante para tu consulta."
+        if claims_originales:
+            return "No encontré información relevante para tu consulta."
+        return RESPUESTA_NO_VERIFICABLE
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
     contradicciones_reales = [x for x in contradicciones if x.get("tipo") != "temporal_variation"]
     if contradicciones_reales:
