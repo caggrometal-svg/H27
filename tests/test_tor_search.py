@@ -97,7 +97,7 @@ def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
     import asyncio
     import search_client
 
-    async def normal(_query):
+    async def normal(_query, _relevance_query=None):
         return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
                 "DuckDuckGo", [])
 
@@ -111,7 +111,7 @@ def test_dual_search_merges_onion_results_without_replacing_web(monkeypatch):
     monkeypatch.setattr(search_client, "buscar_tor", tor)
     monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
 
-    result = asyncio.run(search_client.buscar("test query"))
+    result = asyncio.run(search_client.buscar("test onion"))
     urls = {item["url"] for item in result["results"]}
     assert "https://example.org" in urls
     assert "http://abc123.onion/" in urls
