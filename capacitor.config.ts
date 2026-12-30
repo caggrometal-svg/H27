@@ -5,7 +5,12 @@ const config: CapacitorConfig = {
   appName: "H27",
   // Bundle the interface inside the APK. The app must open even when Render is
   // waking from its Free-instance idle period or the phone is temporarily offline.
-  webDir: "web"
+  webDir: "web",
+  plugins: {
+    CapacitorHttp: {
+      enabled: true
+    }
+  }
 };
 
 export default config;
