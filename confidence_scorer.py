@@ -68,7 +68,12 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
 
     agreement = len(alineadas) / total if total else 0.0
     independence = min(len(domains) / 3, 1.0)
-    score = round(0.7 * agreement + 0.3 * independence, 2)
+    aligned_weights = [
+        min(max(float(source.get("peso", 0.0) or 0.0), 0.0), 1.0)
+        for source in alineadas
+    ]
+    trust_factor = sum(aligned_weights) / len(aligned_weights) if aligned_weights else 0.0
+    score = round((0.7 * agreement + 0.3 * independence) * trust_factor, 2)
 
     contradictions_applied = sum(
         1 for item in contradicciones if item.get("tipo") != "temporal_variation"
@@ -78,6 +83,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         "score": score, "level": level, "intent": "FACTUAL",
         "agreement": round(agreement, 3),
         "independence": round(independence, 3),
+        "trust_factor": round(trust_factor, 3),
         "breakdown": breakdown,
         "contradicciones_aplicadas": contradictions_applied,
         "fuentes_totales": total, "fuentes_alineadas": len(alineadas),
