@@ -42,17 +42,7 @@ def _texto_relevante(texto, pregunta):
 
 
 def _pregunta_de_referencia(pregunta, history):
-    pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     if solicita_fuentes(pregunta):
-        fuentes_relevantes = [
-            f for f in (fuentes or [])
-            if _texto_relevante(
-                " ".join((str(f.get("title") or ""), str(f.get("snippet") or ""))),
-                pregunta_referencia,
-            )
-        ]
-        if not fuentes_relevantes:
-            return "No encontré información relevante para tu consulta."
         for item in reversed(history or []):
             if isinstance(item, dict) and item.get("role") == "user":
                 content = item.get("content")
@@ -146,7 +136,17 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "De acuerdo."
     if resultados.get("status") != "ok":
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
+    pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     if solicita_fuentes(pregunta):
+        fuentes_relevantes = [
+            f for f in (fuentes or [])
+            if _texto_relevante(
+                " ".join((str(f.get("title") or ""), str(f.get("snippet") or ""))),
+                pregunta_referencia,
+            )
+        ]
+        if not fuentes_relevantes:
+            return "No encontré información relevante para tu consulta."
         from perspective_builder import construir_perspectiva
         lineas = ["CONTRASTE DE FUENTES"]
         for f in fuentes_relevantes[:6]:
