@@ -27,7 +27,7 @@ _META_PATTERNS = {
     "LIMITES": (
         r"^(?:cuales son tus limitaciones|que limitaciones tienes|"
         r"tus limitaciones|que no puedes hacer|que no sabes hacer|"
-        r"cuales son tus limites|cuales son tus limitaciones|tienes conciencia|tienes memoria|"
+        r"cuales son tus limites|cuales son tus limitaciones|tienes conciencia|"
         r"what are your limitations)$",
     ),
     "CONEXION": (
