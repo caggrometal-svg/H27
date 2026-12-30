@@ -142,9 +142,12 @@ def test_meta_confidence_is_fixed_and_ignores_sources():
 
 def test_factual_confidence_requires_extracted_aligned_claims():
     sources = [
-        {"url": "https://a.example/a", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
-        {"url": "https://b.example/b", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
-        {"url": "https://c.example/c", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
+        {"url": "https://a.example/a", "title": "La Tierra es plana, medición A",
+         "snippet": "La Tierra es plana según el registro de observación geográfica A con método propio.", "peso": 1.0},
+        {"url": "https://b.example/b", "title": "La Tierra es plana, estudio B",
+         "snippet": "El estudio B sostiene que la Tierra es plana tras analizar sus mediciones y registros.", "peso": 1.0},
+        {"url": "https://c.example/c", "title": "La Tierra es plana, informe C",
+         "snippet": "El informe C afirma que la Tierra es plana con un conjunto de datos diferente.", "peso": 1.0},
     ]
     unverified = confidence_scorer.puntuar_confianza(
         [], sources, [], claim_principal="la tierra es plana", intent="FACTUAL"
