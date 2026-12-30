@@ -4,3 +4,4 @@ httpx[socks]>=0.28,<1
 webrouter
 pytest>=8,<10
 redis>=5.0,<7
+pypdf>=5,<7
