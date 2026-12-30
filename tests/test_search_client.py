@@ -243,3 +243,18 @@ def test_clawifi_http_error_log_includes_stage_and_status(capsys):
     assert '"provider": "Clawifi"' in logged
     assert '"stage": "tools_call"' in logged
     assert '"http_status": 429' in logged
+
+
+def test_adn_relevance_requires_molecular_context():
+    unrelated = [{
+        "title": "ADN Advanced Digital Network Distribution",
+        "url": "https://example.org/company",
+        "snippet": "IT services and consulting company.",
+    }]
+    relevant = [{
+        "title": "Ácido desoxirribonucleico (ADN)",
+        "url": "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn",
+        "snippet": "El ADN almacena información genética.",
+    }]
+    assert _filter_relevant(unrelated, "Qué es el ADN?") == []
+    assert _filter_relevant(relevant, "Qué es el ADN?") == relevant
