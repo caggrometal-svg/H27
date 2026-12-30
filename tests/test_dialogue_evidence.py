@@ -35,3 +35,35 @@ def test_official_primary_source_can_support_a_claim():
     claim = {"texto": "El documento indica este dato.", "fuente": "https://example.gov/document"}
     source = {"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}
     assert _respaldo_claim(claim, [source], {"level": "BAJA"}, [claim])
+
+
+def test_identity_and_introduction_phrases_are_meta():
+    for question in ("Tu nombre ?", "¿Cómo te llamas?", "¿Cuál es tu nombre?",
+                     "Identifícate", "Preséntate", "¿Quién eres?", "¿Qué eres?",
+                     "¿Qué haces?", "¿Cómo funcionas?", "¿Estás online?",
+                     "¿Estás conectado?", "¿Me entiendes?", "¿Estás disponible?",
+                     "¿Puedes hablar?", "Introduce yourself", "Identify yourself",
+                     "Are you connected?", "Are you available?"):
+        assert classify_intent(question) == "META", question
+
+
+def test_online_response_does_not_claim_unverified_connectivity():
+    answer = generar_respuesta("¿Estás online?", "META", {}, [], [], [], {})
+    assert answer == "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+
+
+def test_claim_about_planet_identity_does_not_answer_flatness_question():
+    claim = {
+        "texto": "La Tierra es el tercer planeta desde el Sol.",
+        "fuente": "https://example.gov/earth",
+    }
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": claim["fuente"], "tipo": "OFICIAL"}],
+        [claim],
+        [],
+        {"level": "ALTA"},
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
