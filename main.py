@@ -297,7 +297,7 @@ async def chat(request: ChatRequest):
     intent = classify_intent(pregunta)
     resultado = {"status": "skipped", "provider": "none", "results": []}
     fuentes, claims, conflictos = [], [], []
-    confianza = puntuar_confianza([], [], [])
+    confianza = puntuar_confianza([], [], [], intent="META")
 
     if intent == "CONSULTA":
         consulta = _consulta_con_contexto(pregunta, history)
@@ -321,10 +321,11 @@ async def chat(request: ChatRequest):
         else:
             principal_confianza = consulta
         confianza = puntuar_confianza(
-            claims, fuentes, conflictos, claim_principal=principal_confianza
+            claims, fuentes, conflictos, claim_principal=principal_confianza,
+            intent="FACTUAL",
         )
         if resultado.get("status") != "ok":
-            confianza = puntuar_confianza([], [], [])
+            confianza = puntuar_confianza([], [], [], intent="FACTUAL")
 
     respuesta = generar_respuesta(
         pregunta, intent, resultado, fuentes, claims, conflictos, confianza, history=history
