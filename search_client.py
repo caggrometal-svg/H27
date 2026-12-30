@@ -34,22 +34,34 @@ def _query_terms(query):
     value = unicodedata.normalize("NFKD", str(query or "").lower())
     value = "".join(char for char in value if not unicodedata.combining(char))
     tokens = re.findall(r"[a-z0-9]{3,}", value)
-    return [token for token in tokens if token not in SEARCH_STOPWORDS]
+    aliases = {
+        "buscador": {"buscador", "search", "engine"},
+        "servicios": {"servicios", "services"},
+        "ocultos": {"ocultos", "hidden"},
+        "onion": {"onion", "tor"},
+    }
+    return [aliases.get(token, {token}) for token in tokens if token not in SEARCH_STOPWORDS]
 
 
 def _filter_relevant(items, query):
-    """Evita aceptar resultados sin relación textual con los términos de la consulta."""
-    terms = _query_terms(query)
-    if not terms:
+    """Exige coincidencia textual en título o descripción; nunca usa la URL."""
+    concepts = _query_terms(query)
+    if not concepts:
         return list(items or [])
     relevant = []
     for item in items or []:
         if not isinstance(item, dict):
             continue
-        haystack = " ".join(str(item.get(key) or "") for key in ("title", "snippet", "url", "description"))
+        haystack = " ".join(str(item.get(key) or "") for key in ("title", "snippet", "description"))
         haystack = unicodedata.normalize("NFKD", haystack.lower())
         haystack = "".join(char for char in haystack if not unicodedata.combining(char))
-        if any(term in haystack for term in terms):
+        matched = 0
+        for variants in concepts:
+            if any(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", haystack)
+                   for term in variants):
+                matched += 1
+        required = 1 if len(concepts) == 1 else 2
+        if matched >= required:
             relevant.append(item)
     return relevant
 
@@ -345,7 +357,10 @@ async def buscar(query):
         tor_result = {
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
-    tor_rows = _filter_relevant(tor_result.get("results", []), query)
+    raw_tor_rows = tor_result.get("results", [])
+    tor_rows = _filter_relevant(raw_tor_rows, query)
+    if tor_result.get("status") == "ok" and not tor_rows:
+        tor_result = {**tor_result, "status": "empty"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()
         if key not in seen:
