@@ -49,7 +49,9 @@ def _filter_relevant(items, query):
     """Exige coincidencia textual en título o descripción; nunca usa la URL."""
     concepts = _query_terms(query)
     if not concepts:
-        return list(items or [])
+        # A query made only of instructions/stopwords has no topic to validate.
+        # Returning every provider result would surface unrelated pages as answers.
+        return []
     relevant = []
     for item in items or []:
         if not isinstance(item, dict):

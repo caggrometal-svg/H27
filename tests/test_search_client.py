@@ -53,9 +53,9 @@ def test_search_filters_results_unrelated_to_the_original_query():
     assert [row["url"] for row in filtered] == ["https://ahmia.fi/"]
 
 
-def test_search_keeps_all_results_when_query_has_only_stopwords():
+def test_search_rejects_all_results_when_query_has_only_stopwords():
     rows = [{"title": "Example", "url": "https://example.org", "snippet": "Example page"}]
-    assert _filter_relevant(rows, "busca fuentes") == rows
+    assert _filter_relevant(rows, "busca fuentes") == []
 
 
 
