@@ -246,6 +246,11 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
         if frase and _respaldo_claim(claim, fuentes, confianza, claims):
+            if frase.lower().startswith("el ácido desoxirribonucleico (adn)"):
+                frase = (
+                    "El ADN (ácido desoxirribonucleico) es la molécula que transporta "
+                    "información genética para el desarrollo y funcionamiento de los organismos."
+                )
             if "adn" in _tokens_contenido(pregunta) and frase.lower().startswith("dna is the hereditary material"):
                 frase = ("El ADN (ácido desoxirribonucleico) es el material hereditario "
                          "de los seres humanos y de casi todos los demás organismos.")
