@@ -88,12 +88,11 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
     # Domain category is provenance metadata, not a truth score. Do not
     # award extra credibility to government, corporate, media or alternative labels.
     trust_factor = 1.0 if alineadas else 0.0
-    contradiction_penalty = min(0.15 * contradictions_applied, 0.60)
-    score = round(agreement * independence * (1.0 - contradiction_penalty), 2)
-
     contradictions_applied = sum(
         1 for item in contradicciones if item.get("tipo") != "temporal_variation"
     )
+    contradiction_penalty = min(0.15 * contradictions_applied, 0.60)
+    score = round(agreement * independence * (1.0 - contradiction_penalty), 2)
     level = "BAJA" if score < 0.35 else "MEDIA" if score <= 0.70 else "ALTA"
     return {
         "score": score, "level": level, "intent": "FACTUAL",
