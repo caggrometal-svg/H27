@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -27,6 +28,7 @@ from claim_extractor import extraer_claims
 from contradiction_detector import detectar_contradicciones, detectar_variaciones_temporales
 from confidence_scorer import puntuar_confianza
 from response_generator import generar_respuesta, solicita_fuentes
+from page_reader import enrich_all_pages
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="H27 — IA híbrida", version="3.0.0",
@@ -58,6 +60,31 @@ end
 return count
 """
 
+_RATE_LIMIT_FALLBACK = {}
+_RATE_LIMIT_LOCK = asyncio.Lock()
+_RATE_LIMIT_LAST_CLEAN = 0.0
+RATE_LIMIT_STORE_MODE = "redis"
+
+
+async def _fallback_rate_limit_count(key, ttl):
+    global _RATE_LIMIT_LAST_CLEAN
+    now = time.monotonic()
+    async with _RATE_LIMIT_LOCK:
+        if now - _RATE_LIMIT_LAST_CLEAN >= 60:
+            expired = [item for item, value in _RATE_LIMIT_FALLBACK.items() if value[1] <= now]
+            for item in expired:
+                _RATE_LIMIT_FALLBACK.pop(item, None)
+            _RATE_LIMIT_LAST_CLEAN = now
+        count, expires = _RATE_LIMIT_FALLBACK.get(key, (0, now + ttl))
+        if expires <= now:
+            count, expires = 0, now + ttl
+        count += 1
+        _RATE_LIMIT_FALLBACK[key] = (count, expires)
+        if len(_RATE_LIMIT_FALLBACK) > 10000:
+            for item in list(_RATE_LIMIT_FALLBACK)[:2000]:
+                _RATE_LIMIT_FALLBACK.pop(item, None)
+        return count
+
 
 @app.middleware("http")
 async def enforce_rate_limit(request: Request, call_next):
@@ -87,18 +114,18 @@ async def enforce_rate_limit(request: Request, call_next):
         retry_after = max(1, 60 - int(now.timestamp()) % 60)
         rate_key = f"h27:ratelimit:llm:{client_ip}:{bucket}"
 
+    global RATE_LIMIT_STORE_MODE
     try:
         count = await redis_client.eval(_RATE_LIMIT_SCRIPT, 1, rate_key, ttl)
+        RATE_LIMIT_STORE_MODE = "redis"
     except (RedisError, OSError, asyncio.TimeoutError) as exc:
+        RATE_LIMIT_STORE_MODE = "memory_fallback"
         print(json.dumps({
-            "event": "rate_limit_storage_error",
+            "event": "rate_limit_storage_fallback",
             "path": path,
             "error_type": type(exc).__name__,
         }), flush=True)
-        return JSONResponse(
-            status_code=503,
-            content={"error": "rate_limit_storage_unavailable"},
-        )
+        count = await _fallback_rate_limit_count(rate_key, ttl)
 
     if count > limit:
         return JSONResponse(
@@ -183,7 +210,7 @@ def classify_status(status_code):
 @app.post("/llm/chat")
 async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="", alias="X-Groq-API-Key")):
     """Proxy transitorio: la clave del usuario no se persiste ni se registra."""
-    key = x_groq_api_key.strip()
+    key = x_groq_api_key.strip() or os.getenv("H27_GROQ_API_KEY", "").strip()
     if not key.startswith("gsk_") or len(key) < 24 or len(key) > 256:
         raise HTTPException(status_code=401, detail={"error": "invalid_api_key_format"})
     body = {
@@ -288,23 +315,31 @@ async def log_tor_startup_status():
 
 @app.get("/health")
 async def health():
+    server_key_configured = bool(os.getenv("H27_GROQ_API_KEY", "").strip())
     return {"name": "H27", "status": "ok", "version": app.version,
             "deployment_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
             "engine": "python-research-orchestrator",
             "server_side_model_providers": 1,
             "llm_provider": "Groq",
             "llm_model": "openai/gpt-oss-120b",
-            "llm_key_source": "user-supplied-per-request",
-            "llm_key_persisted": False,
+            "llm_key_source": "render_env" if server_key_configured else "user-supplied-per-request",
+            "llm_key_persisted": server_key_configured,
+            "server_llm_ready": server_key_configured,
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
-            "api_keys_required": False, "client_llm_api_key_required": True,
-            "web_search": "Clawifi MCP with WebRouter fallback",
+            "rate_limit_store": RATE_LIMIT_STORE_MODE,
+            "rate_limit_store_degraded": RATE_LIMIT_STORE_MODE != "redis",
+            "api_keys_required": False,
+            "client_llm_api_key_required": not server_key_configured,
+            "web_search": "Clawifi + WebRouter + DuckDuckGo + Bing RSS",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @app.get("/ready")
 async def ready():
-    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator", "llm_provider": "Groq optional"}
+    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator",
+            "rate_limit_store": RATE_LIMIT_STORE_MODE,
+            "rate_limit_store_degraded": RATE_LIMIT_STORE_MODE != "redis",
+            "llm_provider": "Groq optional"}
 
 
 def _consulta_con_contexto(pregunta, history):
@@ -332,42 +367,70 @@ async def chat(request: ChatRequest):
     if intent == "CONSULTA":
         consulta = _consulta_con_contexto(pregunta, history)
         resultado = await buscar(construir_query(consulta))
+        if resultado.get("results"):
+            try:
+                resultado["results"] = await asyncio.wait_for(
+                    enrich_all_pages(resultado["results"], public_limit=4, onion_limit=2), timeout=10.0
+                )
+            except Exception as exc:
+                print(json.dumps({
+                    "event": "page_enrichment_failed",
+                    "request_id": request_id,
+                    "error_type": type(exc).__name__,
+                }), flush=True)
+        page_statuses = [str(item.get("page_status") or "not_read")
+                         for item in resultado.get("results", [])]
+        print(json.dumps({
+            "event": "page_read_summary",
+            "request_id": request_id,
+            "public_pages_read": page_statuses.count("read"),
+            "onion_pages_read": page_statuses.count("tor_read"),
+            "page_errors": sum(value in {"error", "tor_error", "pdf_parse_error"} for value in page_statuses),
+            "pdf_pages_without_text": sum(value in {"pdf_no_text", "pdf_encrypted"} for value in page_statuses),
+            "pages_not_read": page_statuses.count("not_read"),
+            "indexed_onion_urls": int(resultado.get("tor_indexed_url_count", 0) or 0),
+            "filtered_onion_urls": int(resultado.get("tor_rejected_url_count", 0) or 0),
+        }), flush=True)
         for item in resultado.get("results", []):
+            title = item.get("page_title") or item.get("title") or "Fuente sin título"
+            index_snippet = str(item.get("snippet") or "")[:1800]
+            page_text = str(item.get("page_text") or "")[:6000]
+            snippet = page_text or index_snippet
             fuente = clasificar_url(item["url"])
-            fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
+            fuente.update({
+                "title": title,
+                "snippet": snippet[:6000],
+                "index_snippet": index_snippet,
+                "page_text": page_text,
+                "page_status": item.get("page_status", "not_read"),
+                "page_url": item.get("page_url"),
+            })
             fuentes.append(fuente)
-            claims.extend(extraer_claims(" ".join((item.get("title", ""), item.get("snippet", ""))), item))
+            claims.extend(extraer_claims(" ".join((title, snippet)), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         query_terms = set(construir_query(consulta, top_n=100).lower().split())
-        if ({"mrna", "arnm", "rnam"} & query_terms
-                and {"adn", "dna"} & query_terms):
-            principal_confianza = "vacuna ARNm no puede cambiar ADN humano no entra núcleo"
-        elif {"adn", "dna"} & query_terms:
-            principal_confianza = "ADN DNA ácido desoxirribonucleico deoxyribonucleic acid molécula molecule transporta carries información information genética genetic desarrollo development funcionamiento functioning organismo organism"
-        elif {"tierra", "plana"} <= query_terms:
+        if ({"mrna", "arnm", "rnam"} & query_terms) and ({"adn", "dna"} & query_terms):
             principal_confianza = (
-                "Earth shape oblate spheroid"
+                "vacuna mRNA ARNm DNA ADN humano modifica alterar cambia interactua nucleo"
             )
+        elif {"adn", "dna"} & query_terms:
+            principal_confianza = (
+                "ADN DNA ácido desoxirribonucleico deoxyribonucleic acid molécula molecule "
+                "información information genética genetic material hereditario hereditary"
+            )
+        elif {"tierra", "plana"} <= query_terms:
+            principal_confianza = "Earth Tierra forma shape flat plana esferoide spheroid geoid geoide"
         else:
             principal_confianza = consulta
         claims_para_confianza = claims
-        if ({ "mrna", "arnm", "rnam" } & query_terms) and ({ "adn", "dna" } & query_terms):
-            # Una fuente puede describir ARNm y ADN en frases distintas.
-            # Se combinan únicamente claims del mismo URL, nunca entre dominios.
+        if ({"mrna", "arnm", "rnam"} & query_terms) and ({"adn", "dna"} & query_terms):
+            # Combina afirmaciones del mismo documento, sin privilegiar dominios
+            # ni exigir una pareja fija de instituciones.
             claims_por_url = {}
-            host_por_url = {}
             for claim in claims:
                 url_claim = str(claim.get("fuente") or "")
-                host = (urlparse(url_claim).hostname or "").lower()
-                if host == "cdc.gov" or host.endswith(".cdc.gov"):
-                    host_key = "cdc.gov"
-                elif host == "europa.eu" or host.endswith(".europa.eu"):
-                    host_key = "europa.eu"
-                else:
-                    continue
-                claims_por_url.setdefault(url_claim, []).append(claim)
-                host_por_url[url_claim] = host_key
-            corroborated_hosts = set()
+                if url_claim:
+                    claims_por_url.setdefault(url_claim, []).append(claim)
             claims_compuestos = []
             for url_claim, claims_fuente in claims_por_url.items():
                 texto_claims = " ".join(str(item.get("texto") or "") for item in claims_fuente)
@@ -375,16 +438,12 @@ async def chat(request: ChatRequest):
                 has_mrna = bool({"mrna", "arnm", "rnam", "vacuna", "vacunas"} & claim_tokens)
                 has_adn = bool({"adn", "dna"} & claim_tokens)
                 if has_mrna and has_adn:
-                    corroborated_hosts.add(host_por_url[url_claim])
                     claims_compuestos.append({
                         "texto": texto_claims,
                         "tipo": "ASSERTIVA",
                         "fuente": url_claim,
                     })
-            if corroborated_hosts == {"cdc.gov", "europa.eu"}:
-                claims_para_confianza = claims + claims_compuestos
-            else:
-                claims_para_confianza = []
+            claims_para_confianza = claims + claims_compuestos
         fuentes_para_confianza = fuentes
         if ({ "adn", "dna" } & query_terms) and not ({ "mrna", "arnm", "rnam" } & query_terms):
             # Para la definición de ADN, puntuar solo páginas que aportan contexto
@@ -416,6 +475,8 @@ async def chat(request: ChatRequest):
         {"title": str(x.get("title") or "Fuente")[:300],
          "url": str(x.get("url") or "")[:2000],
          "snippet": str(x.get("snippet") or "")[:1800],
+         "index_snippet": str(x.get("index_snippet") or "")[:1000],
+         "page_status": str(x.get("page_status") or "not_read"),
          "tipo": str(x.get("tipo") or "DESCONOCIDA"),
          "peso": x.get("peso")}
         for x in fuentes[:8]
@@ -436,6 +497,8 @@ async def chat(request: ChatRequest):
                 "title": str(source.get("title") or "Fuente onion")[:300],
                 "url": url,
                 "snippet": str(source.get("snippet") or "")[:1800],
+                "index_snippet": str(source.get("index_snippet") or "")[:1000],
+                "page_status": str(source.get("page_status") or "not_read"),
                 "tipo": str(source.get("tipo") or "DESCONOCIDA"),
                 "peso": source.get("peso"),
             })
@@ -449,7 +512,10 @@ async def chat(request: ChatRequest):
         "socks_status": resultado.get("socks_status", "disabled"),
         "tor_http_status": resultado.get("tor_http_status"),
         "query_attempts": int(resultado.get("query_attempts", 0) or 0),
+        "tor_query_error_count": int(resultado.get("tor_query_error_count", 0) or 0),
         "onion_url_count": int(resultado.get("onion_url_count", 0) or 0),
+        "tor_indexed_url_count": int(resultado.get("tor_indexed_url_count", 0) or 0),
+        "tor_rejected_url_count": int(resultado.get("tor_rejected_url_count", 0) or 0),
         "tor_query_used": resultado.get("tor_query_used"),
         "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
         "sources": fuentes_publicas,
@@ -479,7 +545,10 @@ async def chat(request: ChatRequest):
         "socks_status": resultado.get("socks_status", "disabled"),
         "tor_http_status": resultado.get("tor_http_status"),
         "query_attempts": int(resultado.get("query_attempts", 0) or 0),
+        "tor_query_error_count": int(resultado.get("tor_query_error_count", 0) or 0),
         "onion_url_count": int(resultado.get("onion_url_count", 0) or 0),
+        "tor_indexed_url_count": int(resultado.get("tor_indexed_url_count", 0) or 0),
+        "tor_rejected_url_count": int(resultado.get("tor_rejected_url_count", 0) or 0),
         "tor_query_used": resultado.get("tor_query_used"),
         "engine": "python-research-orchestrator",
         "llm_provider": "Groq", "llm_model": "openai/gpt-oss-120b",

@@ -1,4 +1,4 @@
-from response_generator import _texto_relevante
+from response_generator import _texto_relevante, _sintesis_tierra_forma
 
 
 def test_adn_claim_relevance_rejects_company_name():
@@ -22,7 +22,7 @@ def test_mrna_vaccine_claims_remain_relevant_to_dna_question():
     )
 
 
-def test_official_adn_definition_is_normalized_without_provider_metadata():
+def test_adn_definition_is_normalized_without_provider_metadata():
     from response_generator import generar_respuesta
 
     url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
@@ -30,11 +30,17 @@ def test_official_adn_definition_is_normalized_without_provider_metadata():
         "Qué es el ADN?",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "Ácido desoxirribonucleico (ADN)"}],
-        [{
-            "texto": "El ácido desoxirribonucleico (ADN) es la molécula que transporta información genética.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "Ácido desoxirribonucleico (ADN)",
+             "snippet": "El ADN es la molécula que almacena información genética."},
+            {"url": "https://www.ncbi.nlm.nih.gov/books/NBK21134/", "tipo": "PRIMARIA",
+             "title": "DNA structure and function",
+             "snippet": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information."},
+        ],
+        [
+            {"texto": "El ácido desoxirribonucleico (ADN) es la molécula que transporta información genética.", "fuente": url},
+            {"texto": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information.", "fuente": "https://www.ncbi.nlm.nih.gov/books/NBK21134/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -55,7 +61,7 @@ def test_earth_shape_relevance_accepts_geodesy_evidence():
     )
 
 
-def test_official_earth_shape_claim_becomes_clear_spanish_answer():
+def test_earth_shape_claim_becomes_clear_spanish_answer():
     from response_generator import generar_respuesta
 
     url = "https://science.nasa.gov/earth/"
@@ -63,11 +69,17 @@ def test_official_earth_shape_claim_becomes_clear_spanish_answer():
         "la tierra es plana",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "Earth shape"}],
-        [{
-            "texto": "Earth is an oblate spheroid; geodesy describes its shape and geoid.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "Earth shape",
+             "snippet": "Earth is an oblate spheroid; geodesy describes its shape and geoid."},
+            {"url": "https://geodesy.noaa.gov/research/geopotential-datums/", "tipo": "OFICIAL",
+             "title": "Geopotential surface",
+             "snippet": "Earth is an oblate spheroid; geodesy describes the geoid."},
+        ],
+        [
+            {"texto": "Earth is an oblate spheroid; geodesy describes its shape and geoid.", "fuente": url},
+            {"texto": "Earth is an oblate spheroid; geodesy describes the geoid.", "fuente": "https://geodesy.noaa.gov/research/geopotential-datums/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -83,11 +95,17 @@ def test_noaa_earth_shape_snippet_is_synthesized_not_echoed():
         "la tierra es plana",
         "CONSULTA",
         {"status": "ok"},
-        [{"url": url, "tipo": "OFICIAL", "title": "The Geopotential Surface"}],
-        [{
-            "texto": "The Earth's shape can be described in simple mathematical form as an ellipsoid, or an oblate spheroid.",
-            "fuente": url,
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL", "title": "The Geopotential Surface",
+             "snippet": "The Earth's shape can be described as an ellipsoid or oblate spheroid."},
+            {"url": "https://science.nasa.gov/earth/facts/", "tipo": "OFICIAL",
+             "title": "Earth shape",
+             "snippet": "Earth is an oblate spheroid, slightly flattened at the poles."},
+        ],
+        [
+            {"texto": "The Earth's shape can be described in simple mathematical form as an ellipsoid, or an oblate spheroid.", "fuente": url},
+            {"texto": "Earth is an oblate spheroid, slightly flattened at the poles.", "fuente": "https://science.nasa.gov/earth/facts/"},
+        ],
         [],
         {"level": "ALTA"},
     )
@@ -105,7 +123,7 @@ def test_mrna_vaccine_claims_match_english_and_spanish_synonyms():
     )
 
 
-def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sources():
+def test_mrna_vaccine_question_gets_answer_from_independent_sources():
     from response_generator import generar_respuesta
     from source_classifier import clasificar_url
 
@@ -137,7 +155,7 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
     assert "No puedo verificarlo con las fuentes disponibles." in answer
 
 
-def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
+def test_earth_shape_synthesis_uses_independent_geodesy_evidence():
     from response_generator import generar_respuesta
 
     fuentes = [
@@ -146,6 +164,12 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
             "tipo": "OFICIAL",
             "title": "Earth shape",
             "snippet": "Earth is an oblate spheroid, slightly flattened at the poles.",
+        },
+        {
+            "url": "https://geodesy.noaa.gov/research/geopotential-datums/",
+            "tipo": "OFICIAL",
+            "title": "Geodesy",
+            "snippet": "Earth is an oblate spheroid; geodesy describes the geoid.",
         },
         {
             "url": "https://example.com/news",
@@ -167,7 +191,7 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
     assert "esferoide oblato" in answer
 
 
-def test_earth_shape_does_not_claim_consensus_without_official_evidence():
+def test_earth_shape_does_not_claim_consensus_without_independent_sources():
     from response_generator import generar_respuesta
 
     fuentes = [{
@@ -188,24 +212,27 @@ def test_earth_shape_does_not_claim_consensus_without_official_evidence():
     assert answer == "No puedo verificarlo con las fuentes disponibles."
 
 
-def test_official_adn_definition_is_synthesized_without_extracted_claims():
+def test_adn_definition_is_synthesized_without_extracted_claims():
     from response_generator import generar_respuesta
 
     url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
     answer = generar_respuesta(
         "Qué es el ADN?", "CONSULTA", {"status": "ok"},
-        [{
-            "url": url, "tipo": "OFICIAL",
-            "title": "Ácido desoxirribonucleico (ADN)",
-            "snippet": "El ADN es la molécula que transporta información genética.",
-        }],
+        [
+            {"url": url, "tipo": "OFICIAL",
+             "title": "Ácido desoxirribonucleico (ADN)",
+             "snippet": "El ADN es la molécula que transporta información genética."},
+            {"url": "https://www.ncbi.nlm.nih.gov/books/NBK21134/", "tipo": "PRIMARIA",
+             "title": "DNA structure and function",
+             "snippet": "DNA (deoxyribonucleic acid) is the molecule that stores genetic information."},
+        ],
         [], [], {"score": 0.0, "level": "BAJA"},
     )
     assert answer.startswith("El ADN (ácido desoxirribonucleico)")
     assert "información genética" in answer
 
 
-def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
+def test_mrna_dna_synthesis_accepts_separate_claims_from_independent_sources():
     from response_generator import generar_respuesta
 
     cdc_url = "https://archive.cdc.gov/www_cdc_gov/mrna-dna.pdf"
@@ -241,5 +268,20 @@ def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
         [],
         {"score": 0.5, "level": "MEDIA"},
     )
-    assert answer.startswith("No. La evidencia oficial consultada indica")
-    assert "CDC y el Portal Europeo" in answer
+    assert answer.startswith("La evidencia contrastada entre dos dominios independientes indica")
+    assert "no modifican el ADN humano" in answer
+
+
+def test_copied_geodesy_pages_do_not_trigger_static_earth_synthesis():
+    repeated = (
+        "Earth is an oblate spheroid. Geodesy describes the geoid and Earth's shape "
+        "using the same copied measurements and identical wording."
+    )
+    sources = [
+        {"url": "https://first.example/earth", "snippet": repeated},
+        {"url": "https://second.example/copied", "snippet": repeated},
+    ]
+    answer = _sintesis_tierra_forma(
+        "¿La Tierra es plana?", sources, [], {"score": 1.0}
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."

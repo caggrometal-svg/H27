@@ -12,8 +12,9 @@ H27 es una IA híbrida: combina un modelo generativo de lenguaje con un núcleo 
 
 ## Clave API y seguridad
 
-- El usuario introduce su propia clave Groq desde la interfaz. Se conserva en sessionStorage durante la sesión del navegador; no se escribe en localStorage, repositorio, base de datos ni variables de Render.
-- Para evitar exponer la clave directamente a un proveedor desde el código cliente, la aplicación la envía por HTTPS en el encabezado X-Groq-API-Key al endpoint proxy /llm/chat. El backend la mantiene solo durante la solicitud y la reenvía a Groq; no implementa persistencia de la clave.
+- El usuario puede introducir su propia clave Groq desde la interfaz. Se conserva en sessionStorage durante la sesión del navegador; no se escribe en localStorage, repositorio ni base de datos.
+- Como alternativa, el administrador puede configurar H27_GROQ_API_KEY como variable secreta del servicio Render. El backend informa solo si existe una clave, nunca su valor.
+- La clave de sesión viaja por HTTPS en X-Groq-API-Key al proxy /llm/chat. El backend la mantiene solo durante la solicitud y la reenvía a Groq; no la persiste.
 - El proxy fija proveedor, modelo y parámetros; limita el tamaño de los mensajes y aplica un límite separado de solicitudes.
 - No usar la clave en equipos compartidos. Una clave introducida en el navegador sigue siendo accesible para código ejecutado en esa sesión; un dispositivo comprometido o una vulnerabilidad XSS puede exponerla.
 - El uso del modelo depende del plan, límites y precios vigentes de Groq. No se promete gratuidad ni se genera consumo hasta que el usuario configure la clave y envíe una consulta.
@@ -21,9 +22,10 @@ H27 es una IA híbrida: combina un modelo generativo de lenguaje con un núcleo 
 ## Limitaciones conocidas
 
 - GPT-OSS 120B es un modelo generativo; puede equivocarse, alucinar o interpretar mal una pregunta. El razonamiento alto mejora el análisis, pero no garantiza verdad.
-- La búsqueda utiliza títulos y fragmentos recuperados; no equivale siempre a leer y verificar el documento original completo.
+- La investigación lee hasta cuatro páginas públicas y dos páginas .onion por consulta, cuando los transportes están disponibles. Admite HTML, texto, JSON, CSV y texto de hasta cuatro páginas de PDF pequeño; los PDF escaneados sin capa de texto no tienen OCR. No ejecuta JavaScript. Limita tamaño, redirecciones y destinos internos. No equivale a una auditoría completa de cada sitio.
 - La puntuación de confianza Python es una heurística explicable, no una probabilidad científica.
-- La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia.
+- La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia. Ahmia se clasifica como índice, no como autoridad ni fuente primaria.
+- Ninguna categoría (oficial, primaria, mediática, alternativa o corporativa) recibe credibilidad automática. Las afirmaciones factuales requieren corroboración entre dominios independientes; los subdominios de una misma organización cuentan como una sola procedencia.
 - El rate limiting en memoria se aplica por proceso y se reinicia al reiniciar la instancia.
 - El proxy inicial integra Groq y un modelo fijo. La abstracción multi-proveedor (OpenRouter/Gemini) queda como ampliación, no como fallback automático.
 - La APK debug debe instalarse y probarse en un dispositivo Android físico antes de certificar la experiencia móvil.
@@ -37,7 +39,7 @@ H27 usa las siguientes dependencias directas:
 - `webrouter` — librería de búsqueda HTTP pública sin API key, usada como fallback de Clawifi.
 - `pytest` — dependencia de desarrollo y pruebas automatizadas; no participa en la ejecución de producción.
 
-El acceso a Groq usa HTTPX, ya incluido como dependencia directa. No se instala un SDK adicional ni se almacena una clave en el servidor.
+El acceso a Groq usa HTTPX, ya incluido como dependencia directa. No se instala un SDK adicional. Una clave de servidor solo existe si el administrador configura H27_GROQ_API_KEY en Render.
 
 Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad de esa librería y se documenta en su propio repositorio.
 
@@ -52,8 +54,8 @@ Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad 
 ## APK: política de compilación y caché
 
 - El APK automático solo se compila tras el resultado `success` de `H27 Tests and Production Verification` en `main`, comprobando que el SHA del CI coincide con el commit que se compila.
-- No existe disparador automático por `push` para el workflow de APK.
-- `workflow_dispatch` es un override manual reservado para emergencias. Quien lo ejecute debe registrar el motivo y comprobar manualmente el estado de CI antes de distribuir el APK.
+- No existe disparador automático por `push` ni disparador manual para el workflow de APK.
+- No existe disparador manual ni bypass: el APK solo puede compilarse después de que CI termine en verde para el mismo commit de `main`.
 - En cada compilación, el workflow sustituye el identificador de caché de Capacitor por `build-<SHA-corto>`. Así cada APK solicita un documento WebView con una URL distinta y evita reutilizar el identificador fijo de compilaciones anteriores.
 
 ## Auditoría de dependencias
@@ -90,3 +92,5 @@ curl --request PATCH \
 Después del cambio, consultar el servicio mediante la API o el Dashboard y confirmar que `healthCheckPath` sea `/health`. La presencia de `healthCheckPath: /health` en `render.yaml` no demuestra por sí sola que la configuración real del servicio ya se haya actualizado.
 
 El workflow `.github/workflows/tests.yml` incluye un job de producción que comprueba que `GET /health` responde HTTP 200. Este chequeo se omite en eventos `pull_request` para no confundir el estado de producción con el de una rama no desplegada.
+
+- Si Redis pierde conexión, el limitador de solicitudes pasa a memoria local acotada en vez de bloquear el chat con HTTP 503; /health y /ready muestran el modo degradado.

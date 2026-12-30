@@ -19,6 +19,30 @@ def _jaccard(a, b):
     return len(ta & tb) / len(union) if union else 0.0
 
 
+def _texto_fuente(fuente):
+    return str(
+        fuente.get("page_text") or fuente.get("snippet")
+        or fuente.get("index_snippet") or fuente.get("title") or ""
+    )
+
+
+_MULTI_LABEL_SUFFIXES = {
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
+    "org.au", "edu.au", "gov.au", "co.nz", "org.nz", "co.jp",
+    "com.br", "com.mx", "com.ar", "com.cl", "com.co", "co.in",
+    "com.sg", "com.tr", "com.cn", "com.tw", "com.hk",
+}
+
+
+def _independence_domain(host):
+    host = str(host or "").lower().removeprefix("www.").rstrip(".")
+    labels = host.split(".")
+    if len(labels) <= 2:
+        return host
+    suffix = ".".join(labels[-2:])
+    return ".".join(labels[-3:]) if suffix in _MULTI_LABEL_SUFFIXES else suffix
+
+
 def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
                       intent="FACTUAL"):
     """Calcula confianza FACTUAL; META es fija y no depende de fuentes."""
@@ -41,7 +65,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         if url:
             claims_por_fuente.setdefault(url, []).append(str(claim.get("texto", "")))
 
-    breakdown, alineadas, domains = [], [], set()
+    breakdown, alineadas, domains, seen_texts = [], [], set(), []
     for fuente in fuentes:
         url = str(fuente.get("url", ""))
         tipo = str(fuente.get("tipo", "DESCONOCIDA"))
@@ -51,33 +75,46 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         # individual de esa fuente, sin cambiar el umbral de alineación.
         j = max((_jaccard(principal, claim) for claim in contenido_claims), default=0.0)
         aligned = bool(contenido_claims and j > UMBRAL_ALINEACION)
-        domain = (urlparse(url).hostname or "").lower()
+        domain = _independence_domain(urlparse(url).hostname or "")
+        independent = False
         if aligned:
             alineadas.append(fuente)
-            if domain:
-                domains.add(domain.removeprefix("www."))
-            reason = f"claim_alineado: jaccard {j:.3f}"
+            source_text = _texto_fuente(fuente)
+            source_tokens = _terminos(source_text)
+            duplicate_content = (
+                len(source_tokens) >= 3
+                and any(_jaccard(source_text, previous) >= 0.90 for previous in seen_texts)
+            )
+            independent = bool(domain and domain not in domains and not duplicate_content)
+            if source_text and len(source_tokens) >= 3:
+                seen_texts.append(source_text)
+            if independent:
+                domains.add(domain)
+                reason = f"claim_alineado: jaccard {j:.3f}; dominio y contenido distintos"
+            elif duplicate_content:
+                reason = "contenido duplicado: no cuenta como corroboración independiente"
+            else:
+                reason = "dominio repetido o no identificable: no cuenta como independiente"
         else:
             reason = "sin_claim_verificable" if not contenido_claims else f"claim_no_alineado: jaccard {j:.3f}"
         breakdown.append({
             "fuente": url, "tipo": tipo, "peso": float(fuente.get("peso", 0.0) or 0.0),
             "jaccard": round(j, 3), "aporte": 0.0,
-            "aplica": aligned, "alineada": aligned, "razon": reason,
+            "aplica": aligned, "alineada": aligned, "independiente": independent,
+            "razon": reason,
         })
         _LOG.debug("confidence source=%s aligned=%s jaccard=%.4f", url, aligned, j)
 
     agreement = len(alineadas) / total if total else 0.0
     independence = min(len(domains) / 3, 1.0)
-    aligned_weights = [
-        min(max(float(source.get("peso", 0.0) or 0.0), 0.0), 1.0)
-        for source in alineadas
-    ]
-    trust_factor = sum(aligned_weights) / len(aligned_weights) if aligned_weights else 0.0
-    score = round((0.7 * agreement + 0.3 * independence) * trust_factor, 2)
-
+    # Domain category is provenance metadata, not a truth score. Do not
+    # award extra credibility to government, corporate, media or alternative labels.
+    trust_factor = 1.0 if alineadas else 0.0
     contradictions_applied = sum(
         1 for item in contradicciones if item.get("tipo") != "temporal_variation"
     )
+    contradiction_penalty = min(0.15 * contradictions_applied, 0.60)
+    score = round(agreement * independence * (1.0 - contradiction_penalty), 2)
     level = "BAJA" if score < 0.35 else "MEDIA" if score <= 0.70 else "ALTA"
     return {
         "score": score, "level": level, "intent": "FACTUAL",

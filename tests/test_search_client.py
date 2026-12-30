@@ -497,3 +497,89 @@ def test_tor_filter_rejects_generic_security_mentions_and_keeps_specific_infosec
     log = capsys.readouterr().out
     assert '"discarded": 3' in log
     assert "missing_infosec_context" in log
+
+
+def test_tor_filter_accepts_technical_infosec_synonyms_without_exact_security_word():
+    import search_client
+    rows = [
+        {"title": "Penetration testing research", "url": "http://pentest123.onion/",
+         "snippet": "Defensive network assessment tools and vulnerability auditing."},
+        {"title": "Vulnerability research library", "url": "http://vuln123.onion/",
+         "snippet": "Security advisories, patch analysis and responsible disclosure."},
+        {"title": "Cybersecurity directory", "url": "http://directory123.onion/",
+         "snippet": "General links and listings."},
+    ]
+    accepted = search_client._filter_tor_relevant(
+        rows, "servicios ocultos relacionados con seguridad informática"
+    )
+    assert [row["url"] for row in accepted] == [
+        "http://pentest123.onion/", "http://vuln123.onion/"
+    ]
+
+
+def test_tor_filter_does_not_accept_bare_cybersecurity_label():
+    import search_client
+    rows = [{
+        "title": "Cybersecurity",
+        "url": "http://bare123.onion/",
+        "snippet": "A directory.",
+    }]
+    assert search_client._filter_tor_relevant(
+        rows, "servicios ocultos relacionados con seguridad informática"
+    ) == []
+
+
+def test_search_aggregates_clawifi_webrouter_and_public_indexes(monkeypatch):
+    import search_client
+
+    async def clawifi(_query):
+        return [{"title": "Alpha evidence", "url": "https://alpha.example/report",
+                 "snippet": "Relevant topic research."}]
+
+    async def webrouter(_query):
+        return [{"title": "Beta evidence", "url": "https://beta.example/report",
+                 "snippet": "Relevant topic analysis."}]
+
+    async def public(_query):
+        return ([{"title": "Gamma evidence", "url": "https://gamma.example/report",
+                  "snippet": "Relevant topic study."}], "DuckDuckGo+Bing RSS")
+
+    monkeypatch.setattr(search_client, "_clawifi", clawifi)
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+
+    rows, provider, errors = asyncio.run(search_client._buscar_una("relevant topic"))
+    assert len(rows) == 3
+    assert provider == "Clawifi+WebRouter+DuckDuckGo+Bing RSS"
+    assert errors == []
+
+
+def test_q9_reports_filtered_instead_of_empty_when_ahmia_had_unrelated_hits(monkeypatch):
+    import asyncio
+    import search_client
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+
+    async def no_public(*args, **kwargs):
+        return [], "none", []
+
+    async def ahmia(_query):
+        return {
+            "status": "ok",
+            "results": [{
+                "title": "Security research portal",
+                "url": "http://genericdirectory123.onion/",
+                "snippet": "General research and unrelated listings.",
+            }],
+            "http_status": 200,
+            "socks_status": "active",
+            "query_attempts": 4,
+            "query_error_count": 0,
+        }
+
+    monkeypatch.setattr(search_client, "_buscar_una", no_public)
+    monkeypatch.setattr(search_client, "buscar_tor", ahmia)
+    result = asyncio.run(search_client.buscar("seguridad informática"))
+    assert result["tor_status"] == "filtered"
+    assert result["tor_indexed_url_count"] == 1
+    assert result["tor_rejected_url_count"] == 1
+    assert result["onion_url_count"] == 0

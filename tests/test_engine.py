@@ -17,7 +17,7 @@ def test_query():
 
 def test_sources():
     assert source_classifier.clasificar_url("https://gob.cl/a")["tipo"] == "OFICIAL"
-    assert source_classifier.clasificar_url("https://arxiv.org/abs/1")["peso"] == 1.0
+    assert source_classifier.clasificar_url("https://arxiv.org/abs/1")["peso"] == .5
     assert source_classifier.clasificar_url("https://medium.com/a")["peso"] == .5
 
 def test_claims_contradictions():
@@ -65,8 +65,8 @@ def test_claims_from_same_source_are_not_cross_source_contradictions():
 
 
 
-def test_ahmia_is_classified_as_its_official_project_domain():
-    assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "OFICIAL"
+def test_ahmia_is_classified_as_an_index_not_an_authority():
+    assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "INDICE"
     assert source_classifier.clasificar_url("https://example.onion/")["tipo"] == "DESCONOCIDA"
 
 
@@ -101,6 +101,9 @@ def test_chat_exposes_onion_sources_even_after_eight_conventional_sources(monkey
     monkeypatch.setattr(main, "redis_client", FakeRedis())
     monkeypatch.setattr(main, "classify_intent", lambda _message: "CONSULTA")
     monkeypatch.setattr(main, "buscar", fake_search)
+    async def fake_enrich(rows, limit=4):
+        return rows
+    monkeypatch.setattr(main, "enrich_all_pages", fake_enrich)
     monkeypatch.setattr(main, "generar_respuesta", lambda *args, **kwargs: "ok")
     monkeypatch.setattr(main, "puntuar_confianza", lambda *args, **kwargs: {"level": "MEDIA"})
 
@@ -139,9 +142,12 @@ def test_meta_confidence_is_fixed_and_ignores_sources():
 
 def test_factual_confidence_requires_extracted_aligned_claims():
     sources = [
-        {"url": "https://a.example/a", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
-        {"url": "https://b.example/b", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
-        {"url": "https://c.example/c", "title": "La Tierra es plana", "snippet": "La Tierra es plana", "peso": 1.0},
+        {"url": "https://a.example/a", "title": "La Tierra es plana, medición A",
+         "snippet": "La Tierra es plana según el registro de observación geográfica A con método propio.", "peso": 1.0},
+        {"url": "https://b.example/b", "title": "La Tierra es plana, estudio B",
+         "snippet": "El estudio B sostiene que la Tierra es plana tras analizar sus mediciones y registros.", "peso": 1.0},
+        {"url": "https://c.example/c", "title": "La Tierra es plana, informe C",
+         "snippet": "El informe C afirma que la Tierra es plana con un conjunto de datos diferente.", "peso": 1.0},
     ]
     unverified = confidence_scorer.puntuar_confianza(
         [], sources, [], claim_principal="la tierra es plana", intent="FACTUAL"
@@ -204,5 +210,4 @@ def test_earth_shape_query_without_extracted_claims_is_not_verified():
         "la tierra es plana", "CONSULTA", {"status": "ok"},
         sources, [], [], {"score": 0.0, "level": "BAJA"}
     )
-    assert answer.startswith("La Tierra no es plana:")
-    assert "esferoide oblato" in answer
+    assert answer == "No puedo verificarlo con las fuentes disponibles."

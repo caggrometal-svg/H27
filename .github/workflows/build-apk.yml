@@ -1,7 +1,6 @@
 name: Build Android APK
 
 on:
-  workflow_dispatch:
   workflow_run:
     workflows: ["H27 Tests and Production Verification"]
     types: [completed]
@@ -34,7 +33,7 @@ jobs:
 
   build-apk:
     needs: [verify-ci]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (needs.verify-ci.result == 'success' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')) }}
+    if: ${{ needs.verify-ci.result == 'success' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30

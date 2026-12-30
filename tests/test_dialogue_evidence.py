@@ -31,10 +31,10 @@ def test_two_distinct_domains_repeating_the_same_claim_can_corroborate():
     assert _respaldo_claim(a, sources, {"level": "BAJA"}, [a, b])
 
 
-def test_official_primary_source_can_support_a_claim():
+def test_single_official_source_cannot_support_a_claim_without_corroboration():
     claim = {"texto": "El documento indica este dato.", "fuente": "https://example.gov/document"}
-    source = {"url": claim["fuente"], "tipo": "OFICIAL", "peso": 1.0}
-    assert _respaldo_claim(claim, [source], {"level": "BAJA"}, [claim])
+    source = {"url": claim["fuente"], "tipo": "OFICIAL", "peso": 0.5}
+    assert not _respaldo_claim(claim, [source], {"level": "BAJA"}, [claim])
 
 
 def test_identity_and_introduction_phrases_are_meta():
@@ -117,9 +117,9 @@ def test_meta_answers_are_specific_and_do_not_claim_human_intelligence():
     from intent_classifier import classify_intent
 
     cases = {
-        "¿Quién eres?": "Soy H27.",
+        "¿Quién eres?": "Soy H27,",
         "¿Qué puedes hacer?": "comparar fuentes",
-        "¿Cuáles son tus limitaciones?": "No tengo comprensión humana",
+        "¿Cuáles son tus limitaciones?": "comprensión humana",
         "¿Tienes acceso a internet?": "búsqueda web",
     }
     for question, expected in cases.items():

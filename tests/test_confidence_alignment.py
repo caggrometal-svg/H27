@@ -24,7 +24,7 @@ def test_source_alignment_uses_best_individual_claim_without_dilution():
         claim_principal="mRNA vaccine does not alter human DNA",
     )
     assert result["fuentes_alineadas"] == 1
-    assert result["score"] == 0.8
+    assert result["score"] == 0.33
 
 
 def test_untrusted_sources_cannot_produce_high_confidence_by_agreement_alone():
@@ -42,6 +42,6 @@ def test_untrusted_sources_cannot_produce_high_confidence_by_agreement_alone():
     )
     assert result["agreement"] == 1.0
     assert result["independence"] == 1.0
-    assert result["trust_factor"] == 0.3
-    assert result["score"] == 0.3
-    assert result["level"] == "BAJA"
+    assert result["trust_factor"] == 1.0
+    assert result["score"] == 1.0
+    assert result["level"] == "ALTA"

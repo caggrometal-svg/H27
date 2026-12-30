@@ -17,7 +17,7 @@ from tor_search import buscar_tor, tor_enabled
 URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
-TOR_SEARCH_BUDGET_SECONDS = 18.0
+TOR_SEARCH_BUDGET_SECONDS = 26.0
 REQUEST_ID = contextvars.ContextVar("h27_search_request_id", default="-")
 
 
@@ -432,52 +432,46 @@ async def _public_fallback(query):
 
 async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
                      skip_clawifi=False, skip_webrouter=False):
+    """Agrega proveedores en paralelo; un índice no puede monopolizar la búsqueda."""
     relevance_query = relevance_query or query
     errors = []
-    if not skip_clawifi:
-        clawifi_call = clawifi_fn or _clawifi
-        try:
-            results = await asyncio.wait_for(
-                _observed("Clawifi", clawifi_call(query)), timeout=14
-            )
-            results = _filter_relevant(results, relevance_query)
-            if results:
-                return results, "Clawifi", errors
-            errors.append("Clawifi: sin resultados pertinentes")
-        except Exception as exc:
-            errors.append("Clawifi: " + type(exc).__name__)
 
     async def collect(search_query):
-        if skip_webrouter:
-            outcomes = await asyncio.gather(
-                _public_fallback(search_query),
-                return_exceptions=True,
-            )
-            web_rows, public_result = None, outcomes[0]
-        else:
-            outcomes = await asyncio.gather(
-                _observed("WebRouter", _webrouter(search_query)),
-                _public_fallback(search_query),
-                return_exceptions=True,
-            )
-            web_rows, public_result = outcomes
+        tasks, labels = [], []
+        if not skip_clawifi:
+            clawifi_call = clawifi_fn or _clawifi
+            tasks.append(asyncio.wait_for(
+                _observed("Clawifi", clawifi_call(search_query)), timeout=14
+            ))
+            labels.append("Clawifi")
+        if not skip_webrouter:
+            tasks.append(_observed("WebRouter", _webrouter(search_query)))
+            labels.append("WebRouter")
+        tasks.append(_public_fallback(search_query))
+        labels.append("public")
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
         combined, providers = [], []
-        if isinstance(web_rows, Exception):
-            errors.append("WebRouter: " + type(web_rows).__name__)
-        else:
-            web_rows = _filter_relevant(web_rows, relevance_query)
-            if web_rows:
-                combined.extend(web_rows)
-                providers.append("WebRouter")
-        if isinstance(public_result, Exception):
-            errors.append("buscadores públicos: " + type(public_result).__name__)
-        else:
-            public_rows, public_provider = public_result
-            public_rows = _filter_relevant(public_rows, relevance_query)
-            if public_rows:
-                combined.extend(public_rows)
-                if public_provider and public_provider != "none":
-                    providers.extend(public_provider.split("+"))
+        for label, outcome in zip(labels, outcomes):
+            if isinstance(outcome, Exception):
+                if label == "public":
+                    errors.append("buscadores públicos: " + type(outcome).__name__)
+                else:
+                    errors.append(label + ": " + type(outcome).__name__)
+                continue
+            if label == "public":
+                public_rows, public_provider = outcome
+                rows = _filter_relevant(public_rows, relevance_query)
+                if rows:
+                    combined.extend(rows)
+                    if public_provider and public_provider != "none":
+                        providers.extend(public_provider.split("+"))
+            else:
+                rows = _filter_relevant(outcome, relevance_query)
+                if rows:
+                    combined.extend(rows)
+                    providers.append(label)
+                else:
+                    errors.append(label + ": sin resultados pertinentes")
         return _norm(combined), list(dict.fromkeys(providers))
 
     rows, providers = await collect(query)
@@ -509,11 +503,17 @@ def _filter_tor_relevant(items, query):
         "redes", "sistemas",
     }
     strong_phrases = (
-        "cybersecurity", "ciberseguridad", "infosec",
-        "information security", "computer security",
-        "network security", "seguridad informatica",
-        "seguridad de la informacion",
+        "cybersecurity", "cyber security", "ciberseguridad", "infosec",
+        "information security", "computer security", "network security",
+        "seguridad informatica", "seguridad de la informacion",
+        "penetration testing", "vulnerability research", "malware analysis",
+        "digital forensics",
     )
+    context_signals = context_signals | {
+        "investigation", "resources", "tools", "defensive",
+        "testing", "audit", "auditing", "incident", "response", "privacy",
+        "exploit", "exploitation", "patch", "hardening", "osint",
+    }
     kept = []
     for item in items or []:
         title = str(item.get("title") or "")
@@ -524,10 +524,12 @@ def _filter_tor_relevant(items, query):
         domain_hits = sorted(tokens & domain_signals)
         context_hits = sorted(tokens & context_signals)
         phrase_hit = next((phrase for phrase in strong_phrases if phrase in text), None)
+        # A category phrase alone is not enough: require at least one concrete
+        # technical/research context signal to avoid accepting generic directories.
         if security_query:
-            accepted = bool(phrase_hit) or bool(domain_hits and context_hits)
+            accepted = bool(phrase_hit and context_hits) or bool(domain_hits and context_hits)
             reason = (
-                "security_context_match:" + str(phrase_hit or ",".join(domain_hits + context_hits))
+                "security_context_match:" + ",".join(sorted(set(domain_hits + context_hits)))
                 if accepted else
                 "missing_infosec_context:" + ",".join(domain_hits + context_hits)
             )
@@ -567,27 +569,31 @@ async def buscar(query):
             and re.search(r"\b(adn|dna)\b", query, re.I)):
         relevance_query = query + " vacuna mRNA ARNm ADN núcleo citoplasma mecanismo"
         searches = [
-            "vacunas ARNm no modifican ADN humano mecanismo núcleo citoplasma fuente oficial OMS CDC NIH",
-            "mRNA vaccines do not alter human DNA mechanism nucleus cytoplasm official CDC NIH FDA",
+            "vacunas ARNm ADN humano mecanismo núcleo citoplasma estudios primarios datos resultados negativos críticas metodológicas",
+            "mRNA vaccines human DNA mechanism nucleus cytoplasm primary research independent replication methodological critiques",
+            "vacunas ARNm ADN efectos adversos estudios independientes documentos críticos evidencia contraria",
         ]
     elif re.search(r"\b(adn|dna)\b", query, re.I):
         relevance_query = query + " ácido desoxirribonucleico DNA genética"
         searches = [
-            "ADN ácido desoxirribonucleico definición genética site:genome.gov",
-            "DNA deoxyribonucleic acid definition genetics",
+            "ADN ácido desoxirribonucleico definición estructura genética documentos científicos",
+            "DNA deoxyribonucleic acid definition molecular structure genetics primary research",
+            "ADN origen información genética evidencia científica hipótesis alternativas revisión crítica",
         ]
     elif re.search(r"\btierra\s+plana\b", query, re.I):
         relevance_query = (
             query + " forma shape esferoide esférica oblate spheroid geoide geoid geodesia"
         )
         searches = [
-            "site:science.nasa.gov/earth/facts/earth-shape Earth shape oblate spheroid",
-            "site:geodesy.noaa.gov Earth oblate spheroid ellipsoid geoid gravity",
+            "forma Tierra mediciones geodésicas esferoide oblato geoide datos gravimétricos",
+            "Earth shape geodesy measurements oblate spheroid geoid gravity datasets independent research",
+            "forma Tierra modelos alternativos mediciones independientes datos geodésicos análisis crítico",
         ]
     else:
         searches = [
             query + " sitio oficial documentación fuente primaria",
             query + " análisis independiente crítica experiencia usuarios",
+            query + " archivos históricos datos originales hipótesis alternativa evidencia contraria",
         ]
     outcomes = await asyncio.gather(
         _buscar_una(searches[0], relevance_query),
@@ -596,6 +602,8 @@ async def buscar(query):
     )
     combined, seen, providers, errors = [], set(), [], []
     for outcome in outcomes:
+        if len(combined) >= 12:
+            break
         if isinstance(outcome, Exception):
             errors.append("búsqueda: " + type(outcome).__name__)
             continue
@@ -616,7 +624,7 @@ async def buscar(query):
 
     if tor_task is not None:
         try:
-            # Tor runs alongside conventional search; its 18-second budget starts
+            # Tor runs alongside conventional search; its 26-second budget starts
             # at query time, not after the public search providers have finished.
             tor_result = await tor_task
         except asyncio.TimeoutError:
@@ -637,13 +645,17 @@ async def buscar(query):
     # Ahmia is an index, not a relevance oracle. Keep onion links only when
     # their indexed title/snippet matches the actual query variant used.
     tor_query = query
-    relevant_tor_rows = _filter_tor_relevant(raw_tor_rows, tor_query)
-    tor_rows = [
-        row for row in relevant_tor_rows
+    indexed_onion_rows = [
+        row for row in raw_tor_rows
         if (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
     ]
-    if tor_result.get("status") in {"ok", "empty"} and not tor_rows:
-        tor_result = {**tor_result, "status": "empty", "error": "no_relevant_onion_results"}
+    tor_rows = _filter_tor_relevant(indexed_onion_rows, tor_query)
+    tor_indexed_url_count = len(indexed_onion_rows)
+    tor_rejected_url_count = max(0, tor_indexed_url_count - len(tor_rows))
+    if tor_result.get("status") == "ok" and indexed_onion_rows and not tor_rows:
+        tor_result = {**tor_result, "status": "filtered", "error": "all_onion_results_filtered"}
+    elif tor_result.get("status") in {"ok", "empty"} and not tor_rows:
+        tor_result = {**tor_result, "status": "empty", "error": "no_onion_results"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()
         if key not in seen:
@@ -663,7 +675,10 @@ async def buscar(query):
             "socks_status": tor_result.get("socks_status", "disabled" if tor_result.get("status") == "disabled" else "unknown"),
             "tor_http_status": tor_result.get("http_status"),
             "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
+            "tor_query_error_count": int(tor_result.get("query_error_count", 0) or 0),
             "onion_url_count": len(tor_rows),
+            "tor_indexed_url_count": tor_indexed_url_count,
+            "tor_rejected_url_count": tor_rejected_url_count,
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
@@ -673,6 +688,9 @@ async def buscar(query):
         "socks_status": tor_result.get("socks_status", "disabled" if tor_result.get("status") == "disabled" else "unknown"),
         "tor_http_status": tor_result.get("http_status"),
         "query_attempts": int(tor_result.get("query_attempts", 0) or 0),
+        "tor_query_error_count": int(tor_result.get("query_error_count", 0) or 0),
         "onion_url_count": 0,
+        "tor_indexed_url_count": tor_indexed_url_count,
+        "tor_rejected_url_count": tor_rejected_url_count,
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }

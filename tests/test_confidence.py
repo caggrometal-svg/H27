@@ -13,9 +13,15 @@ def test_unverified_source_does_not_inflate_confidence():
 
 
 def test_verified_claim_uses_agreement_and_independence_formula():
+    unique_contexts = [
+        "laboratory sample cohort alpha microscopy analysis",
+        "field survey cohort beta statistical analysis",
+        "archival observation cohort gamma replication analysis",
+    ]
     sources = [
         {"url": f"https://source{i}.gov/item", "tipo": "OFICIAL",
-         "title": "claim matching evidence", "snippet": "claim matching evidence", "peso": 1.0}
+         "title": f"claim matching evidence dataset {i}",
+         "snippet": f"claim matching evidence from independent measurement dataset; {unique_contexts[i]}", "peso": 1.0}
         for i in range(3)
     ]
     claims = [
@@ -33,8 +39,8 @@ def test_verified_claim_uses_agreement_and_independence_formula():
 
 def test_contradiction_reduces_factual_score():
     sources = [
-        {"url": "https://a.gov/a", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy", "peso": 1.0},
-        {"url": "https://b.gov/b", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy", "peso": 1.0},
+        {"url": "https://a.gov/a", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy in blinded trial A with independent participants", "peso": 1.0},
+        {"url": "https://b.gov/b", "tipo": "OFICIAL", "snippet": "vaccine evidence supports efficacy in separate cohort B using a different protocol", "peso": 1.0},
     ]
     claims = [
         {"fuente": source["url"], "texto": "vaccine evidence supports efficacy"}
@@ -45,7 +51,7 @@ def test_contradiction_reduces_factual_score():
         claims, sources, contradiction, claim_principal="vaccine evidence supports efficacy"
     )
     assert result["contradicciones_aplicadas"] == 1
-    assert result["score"] == 0.9
+    assert result["score"] == 0.57
 
 
 def test_empty_search_has_zero_factual_agreement():
@@ -70,7 +76,7 @@ def test_breakdown_reflects_every_source_and_schema():
     )
     assert len(result["breakdown"]) == 5
     assert set(result["breakdown"][0]) == {
-        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "alineada", "razon"
+        "fuente", "tipo", "peso", "jaccard", "aporte", "aplica", "alineada", "independiente", "razon"
     }
 
 
@@ -109,3 +115,21 @@ def test_earth_shape_claim_aligns_with_noaa_geodesy_source():
     )
     assert result["breakdown"][0]["jaccard"] > 0.15
     assert result["breakdown"][0]["alineada"] is True
+
+
+def test_copied_page_content_does_not_count_as_independent_confirmation():
+    urls = ["https://alpha.example/report", "https://beta.example/copy"]
+    repeated = "The same copied report contains identical measurements and identical conclusions."
+    sources = [
+        {"url": url, "tipo": "DESCONOCIDA", "snippet": repeated}
+        for url in urls
+    ]
+    claims = [{"fuente": url, "texto": "The report contains identical measurements and conclusions."}
+              for url in urls]
+    result = confidence_scorer.puntuar_confianza(
+        claims, sources, [], claim_principal=claims[0]["texto"]
+    )
+    assert result["agreement"] == 1.0
+    assert result["independence"] <= 0.34
+    assert result["score"] <= 0.34
+    assert sum(item["independiente"] for item in result["breakdown"]) == 1
