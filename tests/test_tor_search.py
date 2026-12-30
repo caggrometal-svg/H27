@@ -250,7 +250,7 @@ def test_ahmia_retries_english_security_terms_when_spanish_query_is_empty(monkey
                 )
             query = params["q"]
             self.queries.append(query)
-            if query != "Busca servicios ocultos relacionados con seguridad informática":
+            if query == "Busca servicios ocultos relacionados con seguridad informática":
                 return FakeResponse(
                     '<div id="results"><p>No results found</p></div>'
                 )
