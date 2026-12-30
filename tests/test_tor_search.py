@@ -69,7 +69,7 @@ def test_ahmia_parser_extracts_token_and_result_rows():
 
 def test_ahmia_empty_results_requires_explicit_result_markup():
     parser = _AhmiaParser()
-    parser.feed('<div id="totalResults">0</div><p>No results found</p>')
+    parser.feed('<p id="noResults">Sorry, but Ahmia couldn\'t find results for this query.</p>')
     assert parser.result_markup_detected is True
     assert parser.explicit_no_results is True
 
