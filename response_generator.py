@@ -148,7 +148,7 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     return len(dominios) >= 2
 
 
-def _sintesis_fuente_oficial(fuentes):
+def _sintesis_indice_ahmia(fuentes):
     for fuente in fuentes or []:
         host = _dominio_independiente(fuente.get("url", ""))
         titulo = str(fuente.get("title") or "").strip()
