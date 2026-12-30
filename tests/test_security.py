@@ -148,3 +148,17 @@ def test_groq_proxy_rejects_oversized_or_invalid_messages():
         json={"messages": [{"role": "tool", "content": "No permitido"}]},
     )
     assert response.status_code == 422
+
+
+def test_chat_exposes_bounded_context_for_llm_without_key_material():
+    client = TestClient(main.app)
+    response = client.post("/chat", json={"message": "Hola"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "python-research-orchestrator"
+    assert payload["llm_provider"] == "Groq"
+    assert payload["llm_model"] == "openai/gpt-oss-120b"
+    assert payload["llm_context"]["intent"] == "SALUDO"
+    assert payload["llm_context"]["research_status"] == "skipped"
+    assert payload["llm_context"]["sources"] == []
+    assert "api_key" not in payload and "key" not in payload
