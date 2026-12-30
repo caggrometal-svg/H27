@@ -149,7 +149,7 @@ def _es_consulta_vacuna_mrna_adn(pregunta):
 
 
 def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
-    """Conclusión directa solo si CDC y Portal Europeo aportan evidencia explícita."""
+    """Conclusión directa solo si CDC aporta evidencia explícita sobre ADN y núcleo."""
     if not _es_consulta_vacuna_mrna_adn(pregunta):
         return None
 
@@ -181,28 +181,36 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
         "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
         "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
         "produzca una proteína; no entra en el núcleo, donde se encuentra el ADN. "
-        "El CDC y el Portal Europeo de Información sobre Vacunación respaldan esta conclusión."
+        "El CDC respalda esta conclusión."
     )
 
 
-def _sintesis_tierra_forma(pregunta, fuentes):
+def _sintesis_tierra_forma(pregunta, fuentes, claims=None):
     """No fuerza una conclusión geofísica sin evidencia oficial o primaria pertinente."""
     consulta = _tokens_contenido(pregunta)
     if not {"tierra", "plana"} <= consulta:
         return None
-    oficiales = [
-        f for f in (fuentes or [])
-        if f.get("tipo") in TIPOS_RESPALDO_DIRECTO
-        and _texto_relevante(
-            " ".join((str(f.get("title") or ""), str(f.get("snippet") or ""))),
-            pregunta,
+    oficiales = []
+    oblate = []
+    for fuente in fuentes or []:
+        if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
+            continue
+        url = str(fuente.get("url") or "")
+        claim_text = " ".join(
+            str(claim.get("texto") or "")
+            for claim in (claims or [])
+            if str(claim.get("fuente") or "") == url
         )
-    ]
-    oblate = [
-        f for f in oficiales
-        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} &
-        _tokens_contenido(str(f.get("title") or "") + " " + str(f.get("snippet") or ""))
-    ]
+        evidencia = " ".join((
+            str(fuente.get("title") or ""),
+            str(fuente.get("snippet") or ""),
+            claim_text,
+        ))
+        if not _texto_relevante(evidencia, pregunta):
+            continue
+        oficiales.append(fuente)
+        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & _tokens_contenido(evidencia):
+            oblate.append(fuente)
     if not oblate:
         return RESPUESTA_NO_VERIFICABLE
     return (
@@ -257,7 +265,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes)
-    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes)
+    sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
     if sintesis_tierra is not None and not solicita_fuentes(pregunta):
