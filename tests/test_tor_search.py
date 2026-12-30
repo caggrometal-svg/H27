@@ -87,6 +87,15 @@ def test_tor_uses_non_conflicting_local_socks_port(monkeypatch):
     assert DEFAULT_TOR_SOCKS_URL == "socks5h://127.0.0.1:19050"
 
 
+def test_rejects_remote_or_invalid_socks_proxy(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+    monkeypatch.setenv("H27_TOR_SOCKS_URL", "http://127.0.0.1:19050")
+    result = asyncio.run(buscar_tor("test"))
+    assert result["status"] == "unavailable"
+    assert result["error"] == "invalid_local_socks_proxy"
+
+
 def test_disabled_tor_does_not_open_a_proxy(monkeypatch):
     monkeypatch.setenv("H27_TOR_ENABLED", "false")
     import asyncio
