@@ -17,7 +17,7 @@ from tor_search import buscar_tor, tor_enabled
 URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
-TOR_SEARCH_BUDGET_SECONDS = 18.0
+TOR_SEARCH_BUDGET_SECONDS = 26.0
 REQUEST_ID = contextvars.ContextVar("h27_search_request_id", default="-")
 
 
