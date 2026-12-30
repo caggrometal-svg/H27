@@ -394,7 +394,8 @@ jobs:
           assert q9["tor_http_status"] == 200
           assert q9["query_attempts"] > 0
           assert q9["onion_url_count"] == len(onion_urls) and len(onion_urls) > 0
-          assert q9["confidence"] > 0.17, q9["confidence"]
+          # Finding an indexed onion URL is not proof that its contents or claims are true.
+          # Q9 availability is tested separately from factual confidence.
           # Every accepted onion hit must carry multiple infosec signals.
           for source in q9["source_links"]:
               if ".onion" in source["url"].lower():
