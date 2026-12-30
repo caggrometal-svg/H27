@@ -169,6 +169,30 @@ async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="",
             "answer": answer.strip(), "usage": usage}
 
 
+
+@app.post("/internal/audit", include_in_schema=False)
+async def internal_audit(
+    authorization: str = Header(default="", alias="Authorization"),
+):
+    """Temporary protected in-container connectivity audit endpoint."""
+    token = os.getenv("H27_AUDIT_TOKEN", "")
+    if not token:
+        raise HTTPException(status_code=404, detail="not_found")
+    import hmac
+    if not hmac.compare_digest(authorization, "Bearer " + token):
+        raise HTTPException(status_code=401, detail="unauthorized")
+    try:
+        from audit import run_audit
+        result = await run_audit()
+        return JSONResponse(content=result)
+    except Exception as exc:
+        # Do not expose exception messages, request headers, or environment values.
+        raise HTTPException(status_code=500, detail={
+            "error": "audit_execution_failed",
+            "error_type": type(exc).__name__,
+        })
+
+
 @app.get("/health")
 async def health():
     return {"name": "H27", "status": "ok", "version": app.version,
