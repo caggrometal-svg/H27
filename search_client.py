@@ -338,7 +338,7 @@ async def buscar(query):
         query + " sitio oficial documentación fuente primaria",
         query + " análisis independiente crítica experiencia usuarios",
     ]
-    if re.search(r"\\badn\\b", query, re.I):
+    if re.search(r"\badn\b", query, re.I):
         searches.append(query + " DNA ácido desoxirribonucleico genética")
         searches.append("DNA deoxyribonucleic acid definition genetics")
     outcomes = await asyncio.gather(*(_buscar_una(q, query) for q in searches),
