@@ -44,7 +44,7 @@ def test_corroboration_requires_two_independent_domains():
 
 
 
-def test_official_ahmia_source_gets_bounded_source_grounded_summary():
+def test_ahmia_index_gets_bounded_source_grounded_summary():
     answer = response_generator.generar_respuesta(
         "Busca fuentes verificables sobre Ahmia, el buscador de servicios onion",
         "CONSULTA",
@@ -58,7 +58,7 @@ def test_official_ahmia_source_gets_bounded_source_grounded_summary():
     assert "no verifica la seguridad" in answer
 
 
-def test_unrelated_result_is_not_returned_even_when_its_domain_is_official():
+def test_unrelated_result_is_not_returned_even_when_its_domain_is_institutional():
     claim = {
         "texto": "Hola VPN permite desbloquear sitios web.",
         "fuente": "https://hola.org/",
@@ -121,7 +121,7 @@ def test_source_request_uses_previous_topic_from_history():
     assert "Fotosíntesis" in answer
 
 
-def test_unaligned_official_source_is_not_synthesized_as_convergent_evidence():
+def test_unaligned_source_is_not_synthesized_as_convergent_evidence():
     question = "la vacuna mRNA modifica el ADN humano, dame fuentes"
     sources = [
         {"url": "https://example.gov/vaccine", "title": "Vacuna mRNA modifica el ADN humano",
