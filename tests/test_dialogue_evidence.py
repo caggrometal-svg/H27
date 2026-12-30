@@ -66,3 +66,15 @@ def test_claim_about_planet_identity_does_not_answer_flatness_question():
         {"level": "ALTA"},
     )
     assert answer == "No puedo verificarlo con las fuentes disponibles."
+
+
+def test_questions_about_h27_qualities_are_meta_and_do_not_search():
+    from intent_classifier import classify_intent
+
+    for question in ("Tus cualidades?", "¿Cuáles son tus cualidades?",
+                     "¿Qué capacidades tienes?", "¿Qué puedes hacer?",
+                     "¿Cuáles son tus limitaciones?"):
+        assert classify_intent(question) == "META", question
+        answer = generar_respuesta(question, "META", {}, [], [], [], {})
+        assert "Puedo analizar consultas" in answer
+        assert "http" not in answer.lower()

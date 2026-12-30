@@ -127,6 +127,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
             return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
         if "online" in p or "conect" in p:
             return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
+        if any(x in p for x in ("cualidad", "capacidad", "habilidad", "fortaleza", "limitacion", "puedes hacer", "eres bueno")):
+            return "Puedo analizar consultas, contrastar fuentes y señalar incertidumbres. Soy un motor heurístico; no tengo comprensión humana ni garantizo resultados perfectos."
         if any(x in p for x in ("que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "continuamos", "como seguimos")):
             return "Dime qué tema quieres revisar. Puedo continuar desde el contexto de esta conversación."
         if "entiend" in p:

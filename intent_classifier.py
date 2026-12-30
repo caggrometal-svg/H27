@@ -12,6 +12,10 @@ META = {
     "me entiendes", "funcionas", "estas disponible", "puedes hablar",
     "tu nombre", "como te llamas", "cual es tu nombre", "como te puedo llamar",
     "quien eres tu", "eres h27", "nombre tienes",
+    "tus cualidades", "cuales son tus cualidades", "que cualidades tienes",
+    "tus capacidades", "que capacidades tienes", "que puedes hacer",
+    "tus habilidades", "que habilidades tienes", "tus fortalezas",
+    "tus limitaciones", "cuales son tus limitaciones", "en que eres bueno",
     "who are you", "what are you", "what do you do", "how do you work",
     "are you online", "are you there", "are you connected", "are you available",
     "can you talk", "what is your name", "what's your name"
