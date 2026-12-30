@@ -475,6 +475,12 @@ def test_real_clawifi_401_sends_auth_header_and_falls_back(monkeypatch, capsys):
         async def post(self, url, headers=None, json=None):
             sent_headers.append(dict(headers or {}))
             request = httpx.Request("POST", url)
+            if len(sent_headers) == 1:
+                return httpx.Response(200, json={"result": {}},
+                                      headers={"mcp-session-id": "test-session"},
+                                      request=request)
+            if len(sent_headers) == 2:
+                return httpx.Response(202, request=request)
             return httpx.Response(401, request=request)
 
     monkeypatch.setattr(search_client.httpx, "AsyncClient", FakeClient)
@@ -492,8 +498,9 @@ def test_real_clawifi_401_sends_auth_header_and_falls_back(monkeypatch, capsys):
 
     assert rows and provider == "WebRouter"
     assert errors == ["Clawifi: HTTPStatusError"]
-    assert sent_headers
+    assert len(sent_headers) == 3
     assert all(h.get("Authorization") == "Bearer test-key-not-a-real-secret" for h in sent_headers)
+    assert sent_headers[2].get("MCP-Protocol-Version") == "2024-11-05"
     logged = capsys.readouterr().out
     assert '"authorization_header_sent": true' in logged
     assert "test-key-not-a-real-secret" not in logged
