@@ -3,3 +3,4 @@ uvicorn[standard]>=0.34,<1
 httpx[socks]>=0.28,<1
 webrouter
 pytest>=8,<10
+redis>=5.0,<7

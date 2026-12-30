@@ -1,9 +1,10 @@
 """API H27: orquestador Python de investigación y síntesis con LLM opcional."""
 import asyncio
+import json
 import os
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -12,6 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator, model_validator
 from typing import Literal
 import httpx
+import redis.asyncio as redis
+from redis.exceptions import RedisError
 
 from intent_classifier import classify_intent
 from query_builder import construir_query
@@ -37,39 +40,76 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-Groq-API-Key"],
 )
 
-_REQUESTS_BY_IP = {}
-_RATE_LIMIT_LOCK = asyncio.Lock()
-_LAST_CLEANUP = time.monotonic()
+redis_client = redis.from_url(
+    os.getenv("REDIS_URL", "redis://localhost:6379"),
+    decode_responses=True,
+    socket_connect_timeout=2,
+    socket_timeout=2,
+    health_check_interval=30,
+)
+
+_RATE_LIMIT_SCRIPT = """
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+"""
 
 
 @app.middleware("http")
 async def enforce_rate_limit(request: Request, call_next):
-    global _LAST_CLEANUP
     path, method = request.url.path, request.method
-    limit = (20 if path == "/chat" else 10) if method == "POST" and path in {"/chat", "/llm/chat"} else 60 if method == "GET" else None
-    if limit is not None:
-        now = time.monotonic()
-        forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        client_ip = forwarded_ip or (request.client.host if request.client else "unknown")
-        rate_key = (client_ip, "llm" if path == "/llm/chat" else "chat" if path == "/chat" and method == "POST" else "get")
-        async with _RATE_LIMIT_LOCK:
-            if now - _LAST_CLEANUP >= 60:
-                for key, values in list(_REQUESTS_BY_IP.items()):
-                    recent = [stamp for stamp in values if now - stamp <= 120]
-                    if recent:
-                        _REQUESTS_BY_IP[key] = recent
-                    else:
-                        _REQUESTS_BY_IP.pop(key, None)
-                _LAST_CLEANUP = now
-            recent = [stamp for stamp in _REQUESTS_BY_IP.get(rate_key, []) if now - stamp < 60]
-            if len(recent) >= limit:
-                retry_after = max(1, int(60 - (now - recent[0]) + 0.999))
-                return JSONResponse(status_code=429, content={
-                    "error": "rate_limit", "retry_after": retry_after,
-                    "message": f"H27 necesita pausa. Intenta en {retry_after} segundos.",
-                }, headers={"Retry-After": str(retry_after)})
-            recent.append(now)
-            _REQUESTS_BY_IP[rate_key] = recent
+    if method != "POST" or path not in {"/chat", "/llm/chat"}:
+        return await call_next(request)
+
+    forwarded_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded_ip or (request.client.host if request.client else "unknown")
+    now = datetime.now(timezone.utc)
+
+    if path == "/chat":
+        limit = 50
+        period = "24h"
+        bucket = now.strftime("%Y%m%d")
+        ttl = 172800
+        next_day = (now + timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        retry_after = max(1, int((next_day - now).total_seconds()))
+        rate_key = f"h27:ratelimit:chat:{client_ip}:{bucket}"
+    else:
+        limit = 10
+        period = "60s"
+        bucket = int(now.timestamp() // 60)
+        ttl = 120
+        retry_after = max(1, 60 - int(now.timestamp()) % 60)
+        rate_key = f"h27:ratelimit:llm:{client_ip}:{bucket}"
+
+    try:
+        count = await redis_client.eval(_RATE_LIMIT_SCRIPT, 1, rate_key, ttl)
+    except (RedisError, OSError, asyncio.TimeoutError) as exc:
+        print(json.dumps({
+            "event": "rate_limit_storage_error",
+            "path": path,
+            "error_type": type(exc).__name__,
+        }), flush=True)
+        return JSONResponse(
+            status_code=503,
+            content={"error": "rate_limit_storage_unavailable"},
+        )
+
+    if count > limit:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "error": "rate_limit",
+                "limit": limit,
+                "period": period,
+                "retry_after": retry_after,
+                "message": "H27 alcanzó el límite de consultas de esta ventana.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
     return await call_next(request)
 
 
