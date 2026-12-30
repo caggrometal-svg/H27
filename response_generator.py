@@ -1,6 +1,8 @@
 """Respuestas concisas y dialogantes; claims sujetos a respaldo verificable."""
 import re
 import unicodedata
+
+from intent_classifier import tipo_meta
 from urllib.parse import urlparse
 
 PATRONES_NO_CONFIABLES = ("parodia", "satira", "onion", "fringe", "conspiracy")
@@ -121,21 +123,25 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if intent == "SALUDO":
         return "Hola. ¿Qué quieres revisar?"
     if intent == "META":
-        p = unicodedata.normalize("NFD", pregunta.lower())
-        p = "".join(c for c in p if unicodedata.category(c) != "Mn")
-        if "nombre" in p or "llamas" in p or "who are you" in p or "what is your name" in p or "what's your name" in p:
-            return "Soy H27, Honestidad27. ¿Qué quieres consultar?"
-        if "online" in p or "conect" in p:
-            return "Estoy disponible en esta sesión, pero no puedo verificar mi conexión por mí mismo."
-        if any(x in p for x in ("cualidad", "capacidad", "habilidad", "fortaleza", "limitacion", "puedes hacer", "eres bueno")):
-            return "Puedo analizar consultas, contrastar fuentes y señalar incertidumbres. Soy un motor heurístico; no tengo comprensión humana ni garantizo resultados perfectos."
-        if any(x in p for x in ("que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "continuamos", "como seguimos")):
-            return "Dime qué tema quieres revisar. Puedo continuar desde el contexto de esta conversación."
-        if "entiend" in p:
-            return "Puedo seguir el contexto escrito y mantener el hilo de la conversación. ¿Qué quieres aclarar?"
-        if "funcion" in p or "haces" in p or "sirves" in p:
-            return "Soy H27, un motor local de análisis escéptico. Contrasto afirmaciones con evidencia disponible."
-        return "Soy H27, un motor local de análisis escéptico. Puedo analizar afirmaciones y contrastar evidencia disponible."
+        categoria = tipo_meta(pregunta)
+        if categoria == "IDENTIDAD":
+            return "Soy H27. Mi motor actual está implementado en Python y aplica reglas explícitas para clasificar consultas, contrastar resultados y comunicar incertidumbre."
+        if categoria == "CAPACIDADES":
+            return ("Puedo conversar sobre el contexto inmediato, buscar información en la web, "
+                    "comparar fuentes y señalar contradicciones. La calidad depende de la "
+                    "relevancia y disponibilidad de esas fuentes.")
+        if categoria == "LIMITES":
+            return ("No tengo comprensión humana ni razonamiento general equivalente al de un "
+                    "modelo de lenguaje. Mi motor actual es heurístico: puede fallar al interpretar "
+                    "frases ambiguas, extraer afirmaciones o evaluar fuentes. No debo inventar datos.")
+        if categoria == "CONEXION":
+            return ("Puedo responder dentro de esta sesión. Eso no demuestra que la búsqueda web "
+                    "o Tor estén disponibles; su estado se informa por separado en cada consulta.")
+        if categoria == "DIALOGO":
+            if "entiend" in pregunta.lower():
+                return "Puedo seguir el contexto escrito que recibo, aunque puedo interpretar mal una referencia ambigua. ¿Qué quieres aclarar?"
+            return "Dime qué tema quieres revisar. Puedo continuar desde el contexto escrito de esta conversación."
+        return "Soy H27. ¿Preguntas por mi funcionamiento o quieres consultar un tema externo?"
     if intent == "CORTESIA":
         p = pregunta.lower()
         if "gracias" in p:
