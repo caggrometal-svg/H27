@@ -172,16 +172,20 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
         ))
         if not afirma_no_cambio:
             continue
-        if (host == "cdc.gov" or host.endswith(".cdc.gov")) and explica_nucleo:
-            cdc = fuente
+        if (host == "cdc.gov" or host.endswith(".cdc.gov")):
+            if afirma_no_cambio:
+                cdc = fuente
+        if host == "europa.eu" or host.endswith(".europa.eu"):
+            if afirma_no_cambio and explica_nucleo:
+                europa = fuente
 
-    if not cdc:
+    if not cdc or not europa:
         return None
     return (
         "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
         "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
         "produzca una proteína; no entra en el núcleo, donde se encuentra el ADN. "
-        "El CDC respalda esta conclusión."
+        "El CDC y el Portal Europeo de Información sobre Vacunación respaldan esta conclusión."
     )
 
 
