@@ -1,121 +1,287 @@
-"""Búsqueda dual: documentos oficiales y contraste independiente/comunitario."""
+"""Búsqueda web resiliente: MCP primario, WebRouter y buscadores públicos sin API key."""
 import asyncio
+import json
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+from urllib.parse import quote_plus, urlparse
+
 import httpx
 
 URL = "https://api.clawifi.dev/mcp"
+USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
+TIMEOUT = httpx.Timeout(12.0, connect=6.0)
 
-def _items(x):
-    if isinstance(x, dict):
-        if isinstance(x.get("results"), list):
-            return x["results"]
-        for k in ("result", "data", "items"):
-            if k in x:
-                z = _items(x[k])
-                if z:
-                    return z
-        for c in x.get("content", []):
-            if isinstance(c, dict) and c.get("text"):
-                import json
+
+def _items(value):
+    """Extrae resultados de respuestas JSON, MCP structuredContent y bloques text."""
+    if isinstance(value, dict):
+        for key in ("results", "items"):
+            if isinstance(value.get(key), list):
+                return value[key]
+        for key in ("structuredContent", "result", "data"):
+            if key in value:
+                found = _items(value[key])
+                if found:
+                    return found
+        for block in value.get("content", []) or []:
+            if isinstance(block, dict) and isinstance(block.get("text"), str):
                 try:
-                    z = _items(json.loads(c["text"]))
-                    if z:
-                        return z
-                except Exception:
-                    pass
-    if isinstance(x, list):
-        return x
+                    found = _items(json.loads(block["text"]))
+                    if found:
+                        return found
+                except (ValueError, TypeError):
+                    continue
+    if isinstance(value, list):
+        return value
     return []
 
+
 def _norm(items):
-    out = []
-    for x in items:
-        if not isinstance(x, dict):
+    out, seen = [], set()
+    for item in items or []:
+        if not isinstance(item, dict):
             continue
-        u = x.get("url") or x.get("link")
-        if not isinstance(u, str) or not u.startswith(("https://", "http://")):
+        raw_url = item.get("url") or item.get("link")
+        if not isinstance(raw_url, str):
             continue
-        out.append({"title": str(x.get("title") or "Fuente sin título")[:240],
-                    "url": u[:2000],
-                    "snippet": str(x.get("snippet") or x.get("description") or x.get("content") or "")[:1800]})
+        try:
+            parsed = urlparse(raw_url.strip())
+        except ValueError:
+            continue
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            continue
+        url = raw_url.strip()[:2000]
+        key = url.rstrip("/").lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "title": str(item.get("title") or "Fuente sin título")[:240],
+            "url": url,
+            "snippet": str(item.get("snippet") or item.get("description") or item.get("content") or "")[:1800],
+        })
         if len(out) >= 8:
             break
     return out
+
 
 def _parse_mcp_response(response):
     try:
         return response.json()
     except ValueError:
+        events = []
         for line in response.text.splitlines():
             if line.startswith("data:"):
-                import json
-                try:
-                    return json.loads(line[5:].strip())
-                except ValueError:
-                    continue
+                raw = line[5:].strip()
+                if raw and raw != "[DONE]":
+                    try:
+                        events.append(json.loads(raw))
+                    except ValueError:
+                        continue
+        if events:
+            return events[-1]
         raise RuntimeError("MCP devolvió una respuesta no interpretable")
 
-async def _clawifi(q):
-    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as c:
-        r = await c.post(URL, json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"protocolVersion": "2024-11-05", "capabilities": {},
-                       "clientInfo": {"name": "H27", "version": "2.1"}}})
-        r.raise_for_status()
-        h = {"Accept": "application/json, text/event-stream"}
-        if r.headers.get("mcp-session-id"):
-            h["mcp-session-id"] = r.headers["mcp-session-id"]
-        await c.post(URL, headers=h, json={"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
-        r = await c.post(URL, headers=h, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-            "params": {"name": "search_free", "arguments": {"query": q}}})
-        r.raise_for_status()
-        j = _parse_mcp_response(r)
-        if j.get("error"):
-            raise RuntimeError("Clawifi tool error")
-        return _norm(_items(j.get("result", j)))
 
-async def _fallback(q):
+async def _clawifi(query):
+    """Cliente MCP Streamable HTTP: negociación, sesión y versión de protocolo."""
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
+                                 headers={"User-Agent": USER_AGENT}) as client:
+        base_headers = {"Accept": "application/json, text/event-stream"}
+        init = await client.post(URL, headers=base_headers, json={
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "H27", "version": "2.2"},
+            },
+        })
+        init.raise_for_status()
+        initialized = _parse_mcp_response(init)
+        if initialized.get("error"):
+            raise RuntimeError("falló la inicialización MCP")
+        headers = {
+            **base_headers,
+            "MCP-Protocol-Version": "2024-11-05",
+        }
+        session_id = init.headers.get("mcp-session-id")
+        if session_id:
+            headers["mcp-session-id"] = session_id
+
+        notice = await client.post(URL, headers=headers, json={
+            "jsonrpc": "2.0", "method": "notifications/initialized", "params": {},
+        })
+        if notice.status_code not in (200, 202, 204):
+            notice.raise_for_status()
+
+        response = await client.post(URL, headers=headers, json={
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "search_free", "arguments": {"query": query}},
+        })
+        response.raise_for_status()
+        payload = _parse_mcp_response(response)
+        if payload.get("error"):
+            raise RuntimeError("el buscador MCP rechazó la consulta")
+        result = payload.get("result", payload)
+        if isinstance(result, dict) and result.get("isError"):
+            raise RuntimeError("la herramienta MCP informó un error")
+        return _norm(_items(result))
+
+
+async def _webrouter(query):
     def run():
         from web_router import WebRouter
-        with WebRouter() as w:
-            r = w.search(q, max_results=8, timeout=15)
-            return _norm([{"title": getattr(x, "title", ""), "url": getattr(x, "url", ""),
-                           "snippet": getattr(x, "description", "")}
-                          for x in (getattr(r, "results", []) or [])])
-    return await asyncio.to_thread(run)
+        with WebRouter() as router:
+            response = router.search(query, max_results=8, timeout=10)
+            rows = getattr(response, "results", None) or []
+            return _norm([{
+                "title": getattr(row, "title", ""),
+                "url": getattr(row, "url", ""),
+                "snippet": getattr(row, "description", ""),
+            } for row in rows])
+    return await asyncio.wait_for(asyncio.to_thread(run), timeout=12)
 
-async def _buscar_una(q):
-    try:
-        a = await asyncio.wait_for(_clawifi(q), timeout=15)
-        if a:
-            return a, "Clawifi"
-    except Exception:
-        pass
-    try:
-        b = await asyncio.wait_for(_fallback(q), timeout=15)
-        if b:
-            return b, "WebRouter"
-    except Exception:
-        pass
-    return [], "none"
 
-async def buscar(q):
-    consultas = [
-        q + " sitio oficial documentación primaria",
-        q + " análisis independiente crítica comunidad foro experiencia usuarios",
-    ]
-    resultados = await asyncio.gather(*(_buscar_una(x) for x in consultas))
-    combinados, vistos, proveedores = [], set(), []
-    for items, proveedor in resultados:
-        if proveedor not in proveedores and proveedor != "none":
-            proveedores.append(proveedor)
-        for item in items:
-            url = item["url"].rstrip("/")
-            if url in vistos:
+class _DuckDuckGoParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.results = []
+        self.current = None
+        self.capture = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = set((attrs.get("class") or "").split())
+        if tag == "a" and "result__a" in classes:
+            self.current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
+            self.results.append(self.current)
+            self.capture = "title"
+        elif self.current is not None and "result__snippet" in classes:
+            self.capture = "snippet"
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.capture == "title":
+            self.capture = None
+        elif tag in ("a", "td", "div") and self.capture == "snippet":
+            self.capture = None
+
+    def handle_data(self, data):
+        if self.current is not None and self.capture:
+            self.current[self.capture] += data
+
+
+async def _duckduckgo(query, client):
+    response = await client.get(
+        "https://html.duckduckgo.com/html/",
+        params={"q": query},
+        headers={"User-Agent": USER_AGENT},
+    )
+    response.raise_for_status()
+    parser = _DuckDuckGoParser()
+    parser.feed(response.text)
+    return _norm(parser.results)
+
+
+async def _bing_rss(query, client):
+    response = await client.get(
+        "https://www.bing.com/search",
+        params={"format": "rss", "q": query},
+        headers={"User-Agent": USER_AGENT},
+    )
+    response.raise_for_status()
+    root = ET.fromstring(response.text)
+    rows = []
+    for node in root.findall(".//item"):
+        rows.append({
+            "title": node.findtext("title", default=""),
+            "url": node.findtext("link", default=""),
+            "snippet": node.findtext("description", default=""),
+        })
+    return _norm(rows)
+
+
+async def _public_fallback(query):
+    """Dos índices públicos independientes; no requieren claves ni cookies."""
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
+                                 headers={"User-Agent": USER_AGENT}) as client:
+        tasks = [
+            asyncio.wait_for(_duckduckgo(query, client), timeout=12),
+            asyncio.wait_for(_bing_rss(query, client), timeout=12),
+        ]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+    combined, providers = [], []
+    for provider, result in zip(("DuckDuckGo", "Bing RSS"), results):
+        if isinstance(result, Exception):
+            continue
+        if result:
+            providers.append(provider)
+            combined.extend(result)
+    return _norm(combined), "+".join(providers) or "none"
+
+
+async def _buscar_una(query):
+    errors = []
+    try:
+        results = await asyncio.wait_for(_clawifi(query), timeout=14)
+        if results:
+            return results, "Clawifi", errors
+        errors.append("Clawifi: respuesta vacía")
+    except Exception as exc:
+        errors.append("Clawifi: " + type(exc).__name__)
+
+    fallbacks = await asyncio.gather(
+        _webrouter(query),
+        _public_fallback(query),
+        return_exceptions=True,
+    )
+    webrouter_result, public_result = fallbacks
+    if not isinstance(webrouter_result, Exception) and webrouter_result:
+        return webrouter_result, "WebRouter", errors
+    if isinstance(webrouter_result, Exception):
+        errors.append("WebRouter: " + type(webrouter_result).__name__)
+    if not isinstance(public_result, Exception):
+        rows, provider = public_result
+        if rows:
+            return rows, provider, errors
+    else:
+        errors.append("buscadores públicos: " + type(public_result).__name__)
+    return [], "none", errors
+
+
+async def buscar(query):
+    query = " ".join(str(query or "").split())[:500]
+    if not query:
+        return {"status": "unavailable", "provider": "none", "results": [],
+                "error": "La consulta de búsqueda está vacía."}
+
+    searches = (
+        query + " sitio oficial documentación fuente primaria",
+        query + " análisis independiente crítica experiencia usuarios",
+    )
+    outcomes = await asyncio.gather(*(_buscar_una(q) for q in searches),
+                                    return_exceptions=True)
+    combined, seen, providers, errors = [], set(), [], []
+    for outcome in outcomes:
+        if isinstance(outcome, Exception):
+            errors.append("búsqueda: " + type(outcome).__name__)
+            continue
+        rows, provider, failures = outcome
+        errors.extend(failures)
+        if provider != "none" and provider not in providers:
+            providers.append(provider)
+        for row in rows:
+            key = row["url"].rstrip("/").lower()
+            if key in seen:
                 continue
-            vistos.add(url)
-            combinados.append(item)
-            if len(combinados) >= 12:
+            seen.add(key)
+            combined.append(row)
+            if len(combined) >= 12:
                 break
-    if combinados:
-        return {"status": "ok", "provider": "+".join(proveedores), "results": combinados[:12]}
-    return {"status": "unavailable", "provider": "none", "results": [],
-            "error": "No se obtuvieron resultados de ninguna de las dos búsquedas"}
+
+    if combined:
+        return {"status": "ok", "provider": "+".join(providers),
+                "results": combined[:12]}
+    return {
+        "status": "unavailable", "provider": "none", "results": [],
+        "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
+    }
