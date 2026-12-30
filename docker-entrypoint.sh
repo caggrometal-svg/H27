@@ -14,7 +14,7 @@ if [ "$TOR_ENABLED" = "1" ]; then
     cat > /tmp/h27-torrc <<'TORRC'
 User debian-tor
 DataDirectory /tmp/h27-tor
-SocksPort 127.0.0.1:9050
+SocksPort 127.0.0.1:19050
 ClientOnly 1
 AvoidDiskWrites 1
 SafeSocks 1

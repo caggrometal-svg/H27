@@ -14,7 +14,7 @@ from tor_search import buscar_tor, tor_enabled
 URL = "https://api.clawifi.dev/mcp"
 USER_AGENT = "H27/2.2 (+https://h27.onrender.com; public research client)"
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
-TOR_SEARCH_BUDGET_SECONDS = 8.0
+TOR_SEARCH_BUDGET_SECONDS = 18.0
 
 SEARCH_STOPWORDS = set("""
 a al algo algunas algunos ante antes como con contra cual cuando de del desde donde
@@ -334,6 +334,12 @@ async def buscar(query):
         return {"status": "unavailable", "provider": "none", "results": [],
                 "error": "La consulta de búsqueda está vacía."}
 
+    tor_task = (
+        asyncio.create_task(asyncio.wait_for(
+            buscar_tor(query), timeout=TOR_SEARCH_BUDGET_SECONDS
+        )) if tor_enabled() else None
+    )
+
     searches = [
         query + " sitio oficial documentación fuente primaria",
         query + " análisis independiente crítica experiencia usuarios",
@@ -361,12 +367,11 @@ async def buscar(query):
             if len(combined) >= 12:
                 break
 
-    if tor_enabled():
+    if tor_task is not None:
         try:
-            # Tor must never hold the conventional search response indefinitely.
-            tor_result = await asyncio.wait_for(
-                buscar_tor(query), timeout=TOR_SEARCH_BUDGET_SECONDS
-            )
+            # Tor runs alongside conventional search; its 18-second budget starts
+            # at query time, not after the public search providers have finished.
+            tor_result = await tor_task
         except asyncio.TimeoutError:
             tor_result = {
                 "status": "unavailable", "provider": "Tor/Ahmia",
@@ -399,9 +404,11 @@ async def buscar(query):
             "provider": "+".join(dict.fromkeys(providers)) or "none",
             "results": combined[:16],
             "tor_status": tor_result.get("status", "disabled"),
+            "tor_error": tor_result.get("error"),
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
         "tor_status": tor_result.get("status", "disabled"),
+        "tor_error": tor_result.get("error"),
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }

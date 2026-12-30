@@ -5,6 +5,7 @@ from tor_search import (
     _AhmiaParser,
     _normalise_onion_results,
     _onion_base_url,
+    DEFAULT_TOR_SOCKS_URL,
     _onion_target,
     buscar_tor,
     tor_enabled,
@@ -63,6 +64,36 @@ def test_ahmia_parser_extracts_token_and_result_rows():
     assert rows[0]["url"] == "http://abc123.onion/page"
     assert rows[0]["title"] == "Example hidden service"
     assert "indexed" in rows[0]["snippet"]
+    assert parser.result_markup_detected is True
+
+
+def test_ahmia_empty_results_requires_explicit_result_markup():
+    parser = _AhmiaParser()
+    parser.feed('<p id="noResults">Sorry, but Ahmia couldn\'t find results for this query.</p>')
+    assert parser.result_markup_detected is True
+    assert parser.explicit_no_results is True
+
+
+def test_ahmia_javascript_shell_is_not_reported_as_no_matches():
+    parser = _AhmiaParser()
+    parser.feed("<html><body>Unfortunately we have not deployed non-JavaScript version of Ahmia yet.</body></html>")
+    assert parser.result_markup_detected is False
+    assert parser.explicit_no_results is False
+    assert _normalise_onion_results(parser.rows) == []
+
+
+def test_tor_uses_non_conflicting_local_socks_port(monkeypatch):
+    monkeypatch.delenv("H27_TOR_SOCKS_URL", raising=False)
+    assert DEFAULT_TOR_SOCKS_URL == "socks5h://127.0.0.1:19050"
+
+
+def test_rejects_remote_or_invalid_socks_proxy(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("H27_TOR_ENABLED", "true")
+    monkeypatch.setenv("H27_TOR_SOCKS_URL", "http://127.0.0.1:19050")
+    result = asyncio.run(buscar_tor("test"))
+    assert result["status"] == "unavailable"
+    assert result["error"] == "invalid_local_socks_proxy"
 
 
 def test_disabled_tor_does_not_open_a_proxy(monkeypatch):

@@ -84,7 +84,7 @@ class ChatRequest(BaseModel):
 
 class LLMMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
-    content: StrictStr = Field(min_length=1, max_length=12000)
+    content: StrictStr = Field(min_length=1, max_length=20000)
 
     @field_validator("content")
     @classmethod
@@ -99,8 +99,8 @@ class LLMRequest(BaseModel):
 
     @model_validator(mode="after")
     def bound_total_prompt_size(self):
-        if sum(len(item.content) for item in self.messages) > 40000:
-            raise ValueError("total prompt exceeds 40000 characters")
+        if sum(len(item.content) for item in self.messages) > 30000:
+            raise ValueError("total prompt exceeds 30000 characters")
         return self
 
 
@@ -240,6 +240,7 @@ async def chat(request: ChatRequest):
         "research_status": resultado.get("status", "skipped"),
         "research_provider": resultado.get("provider", "none"),
         "tor_status": resultado.get("tor_status", "disabled"),
+        "tor_error": resultado.get("tor_error"),
         "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
         "sources": fuentes_publicas,
         "claims": [
@@ -260,6 +261,7 @@ async def chat(request: ChatRequest):
         "confidence": confianza if mostrar_fuentes else None,
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
         "tor_status": resultado.get("tor_status", "disabled"),
+        "tor_error": resultado.get("tor_error"),
         "engine": "python-research-orchestrator",
         "llm_provider": "Groq", "llm_model": "openai/gpt-oss-120b",
         "llm_context": contexto_llm,
