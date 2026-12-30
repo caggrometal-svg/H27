@@ -49,7 +49,7 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
                 dominios.add(dominio)
     if len(dominios) >= 2:
         return True
-    return (confianza or {}).get("level") in {"MEDIA", "ALTA"}
+    # A global lexical score is not evidence for this individual claim.\n    return False
 
 
 def _sintesis_fuente_oficial(fuentes):
