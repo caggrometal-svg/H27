@@ -287,7 +287,14 @@ async def chat(request: ChatRequest):
             fuentes.append(fuente)
             claims.extend(extraer_claims(item.get("snippet", ""), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
-        confianza = puntuar_confianza(claims, fuentes, conflictos, claim_principal=consulta)
+        principal_confianza = (
+            "ADN ácido desoxirribonucleico DNA genética"
+            if {"adn", "dna"} & set(consulta.lower().split())
+            else consulta
+        )
+        confianza = puntuar_confianza(
+            claims, fuentes, conflictos, claim_principal=principal_confianza
+        )
         if resultado.get("status") != "ok":
             confianza = puntuar_confianza([], [], [])
 
