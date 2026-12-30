@@ -70,3 +70,18 @@ def test_two_subdomains_of_one_organization_are_not_independent():
         {"url": b, "tipo": "OFICIAL", "peso": 0.5},
     ]
     assert _respaldo_claim(claims[0], sources, {}, claims) is False
+
+
+def test_two_domains_copying_the_same_excerpt_are_not_independent():
+    a = "https://first.example/report"
+    b = "https://second.example/repost"
+    repeated = "El informe contiene resultados medidos mediante un protocolo reproducible y conclusiones idénticas."
+    claims = [
+        {"texto": CLAIM, "fuente": a},
+        {"texto": CLAIM, "fuente": b},
+    ]
+    sources = [
+        {"url": a, "tipo": "OFICIAL", "snippet": repeated},
+        {"url": b, "tipo": "ALTERNATIVA", "snippet": repeated},
+    ]
+    assert _respaldo_claim(claims[0], sources, {}, claims) is False
