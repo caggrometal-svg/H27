@@ -304,10 +304,9 @@ async def buscar_tor(query):
                 parser.feed(response.text)
                 result_markup_detected = result_markup_detected or parser.result_markup_detected
                 combined_rows.extend(parser.rows)
-                results = _normalise_onion_results(combined_rows)
-                if results:
-                    query_used = search_query
-                    break
+                # No detenerse por un resultado cualquiera: se consultan todas
+                # las variantes para que la relevancia se decida después.
+                query_used = search_query
 
         results = _normalise_onion_results(combined_rows)
         if results:
