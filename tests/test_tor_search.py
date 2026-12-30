@@ -107,7 +107,7 @@ def test_dual_search_keeps_normal_results_when_tor_fails(monkeypatch):
     import asyncio
     import search_client
 
-    async def normal(_query, _relevance_query=None):
+    async def normal(_query, _relevance_query=None, **kwargs):
         return ([{"title": "Normal", "url": "https://example.org", "snippet": "web"}],
                 "DuckDuckGo", [])
 
