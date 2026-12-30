@@ -76,8 +76,6 @@ def _query_terms(query):
     value = "".join(char for char in value if not unicodedata.combining(char))
     tokens = re.findall(r"[a-z0-9]{3,}", value)
     aliases = {
-        "adn": {"adn", "dna", "deoxyribonucleic", "genetic"},
-        "dna": {"dna", "adn", "deoxyribonucleic", "genetic"},
         "buscador": {"buscador", "search", "engine"},
         "servicios": {"servicios", "services"},
         "ocultos": {"ocultos", "hidden"},
@@ -85,7 +83,22 @@ def _query_terms(query):
         "tierra": {"tierra", "earth", "planet"},
         "plana": {"plana", "flat"},
     }
-    return [aliases.get(token, {token}) for token in tokens if token not in SEARCH_STOPWORDS]
+    concepts = []
+    adn_groups = [
+        {"adn", "dna"},
+        {"acido", "acid", "desoxirribonucleico", "deoxyribonucleic"},
+        {"genetic", "genetics", "genetica"},
+    ]
+    for token in tokens:
+        if token in SEARCH_STOPWORDS:
+            continue
+        if token in {"adn", "dna"}:
+            for group in adn_groups:
+                if group not in concepts:
+                    concepts.append(group)
+        else:
+            concepts.append(aliases.get(token, {token}))
+    return concepts
 
 
 def _filter_relevant(items, query):
