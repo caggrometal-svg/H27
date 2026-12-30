@@ -63,14 +63,17 @@ class _AhmiaParser(HTMLParser):
         self.token_value = ""
         self._inside_result = False
         self._inside_anchor = False
+        self._inside_search_form = False
         self._current = None
         self._capture_snippet = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
-        if tag == "input" and attrs.get("type", "").lower() == "hidden":
-            if attrs.get("name") and attrs.get("value"):
+        if tag == "form" and attrs.get("id") == "searchForm":
+            self._inside_search_form = True
+        if tag == "input" and self._inside_search_form and attrs.get("type", "").lower() == "hidden":
+            if not self.token_name and attrs.get("name") and attrs.get("value"):
                 self.token_name = attrs["name"]
                 self.token_value = attrs["value"]
         if tag == "li" and "result" in classes:
@@ -85,6 +88,8 @@ class _AhmiaParser(HTMLParser):
             self._capture_snippet = True
 
     def handle_endtag(self, tag):
+        if tag == "form":
+            self._inside_search_form = False
         if self._inside_anchor and tag == "a":
             self._inside_anchor = False
         if self._inside_result and tag == "li":
