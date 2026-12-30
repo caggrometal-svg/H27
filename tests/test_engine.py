@@ -65,8 +65,8 @@ def test_claims_from_same_source_are_not_cross_source_contradictions():
 
 
 
-def test_ahmia_is_classified_as_its_official_project_domain():
-    assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "OFICIAL"
+def test_ahmia_is_classified_as_an_index_not_an_authority():
+    assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "INDICE"
     assert source_classifier.clasificar_url("https://example.onion/")["tipo"] == "DESCONOCIDA"
 
 
