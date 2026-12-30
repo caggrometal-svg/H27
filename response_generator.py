@@ -114,8 +114,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         if claims_respaldo else _sintesis_fuente_oficial(fuentes))
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
-        return "
-".join(lineas)
+        return "\n".join(lineas)
     if not claims:
         return RESPUESTA_NO_VERIFICABLE
     variaciones = [x for x in contradicciones if x.get("tipo") == "temporal_variation"]
