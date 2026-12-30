@@ -127,6 +127,39 @@ async def run_audit():
         return {"provider": "Render Key Value", "passed": True}
 
     checks.append(await check("rate_limit_store", rate_limit_store))
+
+
+    async def rate_limit_51():
+        import uuid
+        import main
+        test_ip = "2001:db8::" + uuid.uuid4().hex
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://h27.internal"
+        ) as client:
+            statuses = []
+            for _ in range(50):
+                response = await client.post(
+                    "/chat",
+                    headers={"X-Forwarded-For": test_ip},
+                    json={"message": "hola"},
+                )
+                statuses.append(response.status_code)
+                if response.status_code != 200:
+                    break
+            final = await client.post(
+                "/chat",
+                headers={"X-Forwarded-For": test_ip},
+                json={"message": "hola"},
+            )
+        return {
+            "first_50_statuses": statuses,
+            "request_51_status": final.status_code,
+            "passed": len(statuses) == 50 and all(code == 200 for code in statuses)
+                      and final.status_code == 429,
+        }
+
+    checks.append(await check("rate_limit_51", rate_limit_51))
     passed = sum(1 for item in checks if item.get("passed") is True)
     return {
         "audit": "H27",
