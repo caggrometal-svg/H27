@@ -369,3 +369,42 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
     assert result["status"] == "ok"
     assert result["tor_status"] == "ok"
     assert any(row["url"].endswith(".onion/") for row in result["results"])
+
+
+def test_chat_discards_unrelated_ahmia_onion_results(monkeypatch):
+    import search_client
+
+    async def no_conventional(_query, _relevance_query=None, **kwargs):
+        return [], "none", []
+
+    async def fake_tor(_query):
+        return {
+            "status": "ok",
+            "provider": "Ahmia/Tor",
+            "results": [
+                {
+                    "title": "Hire hackers for social media accounts",
+                    "url": "http://unrelated123.onion/",
+                    "snippet": "Account access and social media services.",
+                },
+                {
+                    "title": "Security research and cybersecurity",
+                    "url": "http://securityresearch123.onion/",
+                    "snippet": "Information security research and defensive tools.",
+                },
+            ],
+            "query_used": "security",
+        }
+
+    monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
+    monkeypatch.setattr(search_client, "buscar_tor", fake_tor)
+    monkeypatch.setattr(search_client, "_buscar_una", no_conventional)
+
+    result = asyncio.run(
+        search_client.buscar("servicios ocultos relacionados con seguridad informática")
+    )
+    onion_urls = [
+        row["url"] for row in result["results"]
+        if ".onion" in row["url"]
+    ]
+    assert onion_urls == ["http://securityresearch123.onion/"]
