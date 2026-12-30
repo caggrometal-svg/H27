@@ -150,7 +150,7 @@ async def read_page(url, client=None):
             timeout=PAGE_TIMEOUT,
             follow_redirects=False,
             trust_env=False,
-            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9"},
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf,application/json,text/csv,text/plain;q=0.9"},
         )
     try:
         for redirect_count in range(MAX_REDIRECTS + 1):
