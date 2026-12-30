@@ -292,7 +292,7 @@ async def chat(request: ChatRequest):
             principal_confianza = "ADN ácido desoxirribonucleico DNA genética"
         elif {"tierra", "plana"} <= query_terms:
             principal_confianza = (
-                "tierra forma shape esferoide esférica oblate spheroid geoide geodesia"
+                "Earth shape oblate spheroid"
             )
         else:
             principal_confianza = consulta
