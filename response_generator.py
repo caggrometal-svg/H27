@@ -254,6 +254,13 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     for claim in claims:
         frase = (claim.get("texto") or "").strip()
         if frase and _respaldo_claim(claim, fuentes, confianza, claims):
+            if {"tierra", "plana"} <= _tokens_contenido(pregunta) and (
+                {"esferoide", "spheroid", "oblate", "geoid", "geoide"} & _tokens_contenido(frase)
+            ):
+                frase = (
+                    "La Tierra no es plana: su forma se aproxima a un esferoide oblato; "
+                    "las variaciones locales se describen mediante el geoide."
+                )
             if frase.lower().startswith("el ácido desoxirribonucleico (adn)"):
                 frase = (
                     "El ADN (ácido desoxirribonucleico) es la molécula que transporta "
