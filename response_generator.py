@@ -112,22 +112,25 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     fuente = next((f for f in fuentes if str(f.get("url", "")) == url), {})
     if _fuente_no_confiable(fuente) or _fuente_no_confiable({"url": url}):
         return False
-    if fuente.get("tipo") in TIPOS_RESPALDO_DIRECTO:
-        return True
-
-    texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(claim.get("texto", ""))).lower()).strip()
-    dominios = set()
+    texto = _tokens_contenido(claim.get("texto", ""))
+    if len(texto) < 4:
+        return False
+    dominio_actual = _dominio(url)
+    dominios = {dominio_actual} if dominio_actual else set()
     for otro in claims:
-        otro_texto = re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(otro.get("texto", ""))).lower()).strip()
         otro_url = str(otro.get("fuente", ""))
-        if texto and otro_texto == texto and otro_url and not _fuente_no_confiable({"url": otro_url}):
-            dominio = _dominio(otro_url)
-            if dominio:
-                dominios.add(dominio)
-    if len(dominios) >= 2:
-        return True
-    # A global lexical score is not evidence for this individual claim.
-    return False
+        otro_dominio = _dominio(otro_url)
+        if (not otro_dominio or otro_dominio == dominio_actual
+                or _fuente_no_confiable({"url": otro_url})):
+            continue
+        otro_texto = _tokens_contenido(otro.get("texto", ""))
+        union = texto | otro_texto
+        similitud = len(texto & otro_texto) / len(union) if union else 0.0
+        if len(otro_texto) >= 4 and similitud >= 0.45:
+            dominios.add(otro_dominio)
+    # Official, corporate and media labels describe provenance, not truth.
+    # A claim needs corroboration from a separate domain before being asserted.
+    return len(dominios) >= 2
 
 
 def _sintesis_fuente_oficial(fuentes):
