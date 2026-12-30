@@ -37,7 +37,7 @@ def test_conversational_response_is_short_and_has_no_sources():
 
 def test_online_is_meta_not_lexical_search():
     answer = response_generator.generar_respuesta("¿Estás online?", "META", {}, [], [], [], {})
-    assert "disponible" in answer
+    assert "sesión" in answer and "búsqueda web" in answer
     assert "Cambridge" not in answer
     assert "HECHOS VERIFICABLES" not in answer
 
