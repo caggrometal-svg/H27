@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, StrictStr, field_validator
+from pydantic import BaseModel, Field, StrictStr, field_validator, model_validator
 from typing import Literal
 import httpx
 
@@ -95,7 +95,13 @@ class LLMMessage(BaseModel):
 
 
 class LLMRequest(BaseModel):
-    messages: list[LLMMessage] = Field(min_length=1, max_length=16)
+    messages: list[LLMMessage] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def bound_total_prompt_size(self):
+        if sum(len(item.content) for item in self.messages) > 40000:
+            raise ValueError("total prompt exceeds 40000 characters")
+        return self
 
 
 @app.get("/", include_in_schema=False)
@@ -123,7 +129,7 @@ async def llm_chat(payload: LLMRequest, x_groq_api_key: str = Header(default="",
         "model": "openai/gpt-oss-120b",
         "messages": [item.model_dump() for item in payload.messages],
         "temperature": 0.6,
-        "max_completion_tokens": 4096,
+        "max_completion_tokens": 2048,
         "reasoning_effort": "high",
         "include_reasoning": False,
         "stream": False,
