@@ -24,8 +24,9 @@ def construir_perspectiva(fuentes, claims, contradicciones):
         return (
             f"Contraste de procedencia: fuente OFICIAL ({oficial['url']}) aporta «{texto_oficial}»; "
             f"fuente ALTERNATIVA ({alternativa['url']}) aporta «{texto_alternativo}». "
-            "La etiqueta ALTERNATIVA no demuestra falsedad ni la etiqueta OFICIAL garantiza verdad. "
-            "La afirmación requiere corroboración mediante documentos primarios y evidencia independiente."
+            "La procedencia no determina la verdad: la etiqueta ALTERNATIVA no demuestra falsedad "
+            "ni la etiqueta OFICIAL garantiza verdad. La afirmación requiere corroboración mediante "
+            "documentos originales y evidencia independiente."
         )
     if n < 2 or not claims:
         return f"Con {n} fuentes y tipos {', '.join(tipos) if tipos else 'ninguno'}, no puedo construir Perspectiva sólida. Falta corroboración independiente, contenido íntegro y/o evidencia primaria."
