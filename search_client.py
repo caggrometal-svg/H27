@@ -554,7 +554,11 @@ async def buscar(query):
             "status": "disabled", "provider": "Tor/Ahmia", "results": []
         }
     raw_tor_rows = tor_result.get("results", [])
-    tor_rows = _filter_relevant(raw_tor_rows, tor_result.get("query_used") or query)
+    tor_rows = [
+        row for row in raw_tor_rows
+        if isinstance(row, dict)
+        and (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
+    ]
     if tor_result.get("status") == "ok" and not tor_rows:
         tor_result = {**tor_result, "status": "empty"}
     for row in tor_rows:
@@ -572,10 +576,12 @@ async def buscar(query):
             "results": combined[:16],
             "tor_status": tor_result.get("status", "disabled"),
             "tor_error": tor_result.get("error"),
+            "tor_query_used": tor_result.get("query_used"),
         }
     return {
         "status": "unavailable", "provider": "none", "results": [],
         "tor_status": tor_result.get("status", "disabled"),
         "tor_error": tor_result.get("error"),
+        "tor_query_used": tor_result.get("query_used"),
         "error": "No se obtuvieron resultados. " + "; ".join(errors[:6]),
     }
