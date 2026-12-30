@@ -138,3 +138,54 @@ def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sour
     assert "no modifican el ADN humano" in answer
     assert "no entra en el núcleo" in answer
     assert "CDC" in answer and "Portal Europeo" in answer
+
+
+def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
+    from response_generator import generar_respuesta
+
+    fuentes = [
+        {
+            "url": "https://science.nasa.gov/earth/facts/",
+            "tipo": "OFICIAL",
+            "title": "Earth shape",
+            "snippet": "Earth is an oblate spheroid, slightly flattened at the poles.",
+        },
+        {
+            "url": "https://example.com/news",
+            "tipo": "DESCONOCIDA",
+            "title": "The Earth is a geoid",
+            "snippet": "A news interpretation of the geoid model.",
+        },
+    ]
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        fuentes,
+        [],
+        [{"tipo": "contradiction"}],
+        {"level": "MEDIA"},
+    )
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer
+
+
+def test_earth_shape_does_not_claim_consensus_without_official_evidence():
+    from response_generator import generar_respuesta
+
+    fuentes = [{
+        "url": "https://example.com/news",
+        "tipo": "DESCONOCIDA",
+        "title": "The Earth is a geoid",
+        "snippet": "A news interpretation of the geoid model.",
+    }]
+    answer = generar_respuesta(
+        "la tierra es plana",
+        "CONSULTA",
+        {"status": "ok"},
+        fuentes,
+        [],
+        [{"tipo": "contradiction"}],
+        {"level": "BAJA"},
+    )
+    assert answer == "No puedo verificarlo con las fuentes disponibles."
