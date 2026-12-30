@@ -490,7 +490,7 @@ async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
     return [], "none", errors
 
 def _filter_tor_relevant(items, query):
-    """Filtra ruido de Ahmia; ciberseguridad exige señales temáticas específicas."""
+    """Filtra ruido de Ahmia: una mención genérica de seguridad no basta."""
     normalized = unicodedata.normalize("NFKD", str(query or "").lower())
     normalized = "".join(c for c in normalized if not unicodedata.combining(c))
     query_terms = set(re.findall(r"[a-z0-9]{3,}", normalized))
@@ -498,15 +498,22 @@ def _filter_tor_relevant(items, query):
         "seguridad", "security", "informatica", "ciberseguridad",
         "cybersecurity", "infosec", "information",
     })
-    security_signals = {
-        "security", "seguridad", "cyber", "cybersecurity", "ciberseguridad",
-        "infosec", "informatica", "information", "computer", "computing",
-        "network", "networks", "software", "system", "systems",
-        "vulnerability", "vulnerabilities", "penetration", "pentest",
-        "malware", "phishing", "encryption", "cryptography",
-        "hackeo", "hacking", "forensics", "ciber",
+    domain_signals = {
+        "security", "seguridad", "information", "informatica",
+        "cybersecurity", "ciberseguridad", "infosec",
     }
-    strong_compounds = {"cybersecurity", "ciberseguridad", "infosec"}
+    context_signals = {
+        "computer", "computing", "network", "networks", "vulnerability",
+        "vulnerabilities", "penetration", "pentest", "malware", "phishing",
+        "encryption", "cryptography", "forensics", "cyber", "software",
+        "redes", "sistemas",
+    }
+    strong_phrases = (
+        "cybersecurity", "ciberseguridad", "infosec",
+        "information security", "computer security",
+        "network security", "seguridad informatica",
+        "seguridad de la informacion",
+    )
     kept = []
     for item in items or []:
         title = str(item.get("title") or "")
@@ -514,11 +521,15 @@ def _filter_tor_relevant(items, query):
         text = unicodedata.normalize("NFKD", (title + " " + description).lower())
         text = "".join(c for c in text if not unicodedata.combining(c))
         tokens = set(re.findall(r"[a-z0-9]{3,}", text))
-        hits = sorted(tokens & security_signals)
+        domain_hits = sorted(tokens & domain_signals)
+        context_hits = sorted(tokens & context_signals)
+        phrase_hit = next((phrase for phrase in strong_phrases if phrase in text), None)
         if security_query:
-            accepted = bool(tokens & strong_compounds) or len(hits) >= 2
-            reason = ("security_topic_match:" + ",".join(hits)) if accepted else (
-                "insufficient_security_context:" + ",".join(hits)
+            accepted = bool(phrase_hit) or bool(domain_hits and context_hits)
+            reason = (
+                "security_context_match:" + str(phrase_hit or ",".join(domain_hits + context_hits))
+                if accepted else
+                "missing_infosec_context:" + ",".join(domain_hits + context_hits)
             )
         else:
             query_hits = sorted(token for token in query_terms if token in tokens)
