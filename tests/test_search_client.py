@@ -497,3 +497,33 @@ def test_tor_filter_rejects_generic_security_mentions_and_keeps_specific_infosec
     log = capsys.readouterr().out
     assert '"discarded": 3' in log
     assert "missing_infosec_context" in log
+
+
+def test_tor_filter_accepts_technical_infosec_synonyms_without_exact_security_word():
+    import search_client
+    rows = [
+        {"title": "Penetration testing research", "url": "http://pentest123.onion/",
+         "snippet": "Defensive network assessment tools and vulnerability auditing."},
+        {"title": "Vulnerability research library", "url": "http://vuln123.onion/",
+         "snippet": "Security advisories, patch analysis and responsible disclosure."},
+        {"title": "Cybersecurity directory", "url": "http://directory123.onion/",
+         "snippet": "General links and listings."},
+    ]
+    accepted = search_client._filter_tor_relevant(
+        rows, "servicios ocultos relacionados con seguridad informática"
+    )
+    assert [row["url"] for row in accepted] == [
+        "http://pentest123.onion/", "http://vuln123.onion/"
+    ]
+
+
+def test_tor_filter_does_not_accept_bare_cybersecurity_label():
+    import search_client
+    rows = [{
+        "title": "Cybersecurity",
+        "url": "http://bare123.onion/",
+        "snippet": "A directory.",
+    }]
+    assert search_client._filter_tor_relevant(
+        rows, "servicios ocultos relacionados con seguridad informática"
+    ) == []
