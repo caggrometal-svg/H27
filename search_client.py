@@ -280,9 +280,26 @@ async def buscar(query):
             if len(combined) >= 12:
                 break
 
-    tor_result = await buscar_tor(query) if tor_enabled() else {
-        "status": "disabled", "provider": "Tor/Ahmia", "results": []
-    }
+    if tor_enabled():
+        try:
+            # Tor must never hold the conventional search response indefinitely.
+            tor_result = await asyncio.wait_for(
+                buscar_tor(query), timeout=TOR_SEARCH_BUDGET_SECONDS
+            )
+        except asyncio.TimeoutError:
+            tor_result = {
+                "status": "unavailable", "provider": "Tor/Ahmia",
+                "results": [], "error": "search_budget_exceeded",
+            }
+        except Exception as exc:
+            tor_result = {
+                "status": "unavailable", "provider": "Tor/Ahmia",
+                "results": [], "error": type(exc).__name__,
+            }
+    else:
+        tor_result = {
+            "status": "disabled", "provider": "Tor/Ahmia", "results": []
+        }
     for row in tor_result.get("results", []):
         key = row["url"].rstrip("/").lower()
         if key not in seen:
