@@ -302,7 +302,7 @@ async def health():
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
             "api_keys_required": False,
             "client_llm_api_key_required": not server_key_configured,
-            "web_search": "Clawifi MCP with WebRouter fallback",
+            "web_search": "Clawifi + WebRouter + DuckDuckGo + Bing RSS",
             "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
