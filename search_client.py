@@ -206,13 +206,14 @@ def _parse_mcp_response(response):
         raise RuntimeError("MCP devolvió una respuesta no interpretable")
 
 
-def _clawifi_raise_for_status(response, stage, started):
+def _clawifi_raise_for_status(response, stage, started, auth_header_sent=False):
     try:
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
         _provider_log(
             "Clawifi", started, [], "http_error", type(exc).__name__,
-            extra={"stage": stage, "http_status": response.status_code},
+            extra={"stage": stage, "http_status": response.status_code,
+                   "authorization_header_sent": bool(auth_header_sent)},
         )
         raise
 
@@ -233,7 +234,7 @@ async def _clawifi(query):
                 "clientInfo": {"name": "H27", "version": "2.2"},
             },
         })
-        _clawifi_raise_for_status(init, "initialize", started)
+        _clawifi_raise_for_status(init, "initialize", started, bool(auth_key))
         initialized = _parse_mcp_response(init)
         if initialized.get("error"):
             raise RuntimeError("falló la inicialización MCP")
@@ -249,13 +250,13 @@ async def _clawifi(query):
             "jsonrpc": "2.0", "method": "notifications/initialized", "params": {},
         })
         if notice.status_code not in (200, 202, 204):
-            _clawifi_raise_for_status(notice, "initialized_notification", started)
+            _clawifi_raise_for_status(notice, "initialized_notification", started, bool(auth_key))
 
         response = await client.post(URL, headers=headers, json={
             "jsonrpc": "2.0", "id": 2, "method": "tools/call",
             "params": {"name": "search_free", "arguments": {"query": query}},
         })
-        _clawifi_raise_for_status(response, "tools_call", started)
+        _clawifi_raise_for_status(response, "tools_call", started, bool(auth_key))
         payload = _parse_mcp_response(response)
         if payload.get("error"):
             raise RuntimeError("el buscador MCP rechazó la consulta")
