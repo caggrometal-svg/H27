@@ -1,31 +1,51 @@
-"""Clasificador de intención conversacional antes de cualquier búsqueda."""
+"""Clasificador de intención: distingue diálogo sobre H27 de consultas temáticas."""
 import re
 import unicodedata
 
 SALUDOS = {"hola", "holi", "hi", "hello", "buenas", "buenos dias",
            "buenas tardes", "buenas noches", "hey", "que tal", "como estas"}
-META = {
-    "quien eres", "que eres", "que haces", "como funcionas", "para que sirves",
-    "identificate", "presentate", "introduce yourself", "identify yourself",
-    "estas online", "estas conectado", "estas conectada", "sigues ahi",
-    "que sigue", "qe sige", "qe sigue", "que sige", "ke sigue", "y ahora", "que hacemos ahora", "continuamos", "como seguimos",
-    "me entiendes", "funcionas", "estas disponible", "puedes hablar",
-    "tu nombre", "como te llamas", "cual es tu nombre", "como te puedo llamar",
-    "quien eres tu", "eres h27", "nombre tienes",
-    "tus cualidades", "cuales son tus cualidades", "que cualidades tienes",
-    "tus capacidades", "que capacidades tienes", "que puedes hacer",
-    "tus habilidades", "que habilidades tienes", "tus fortalezas",
-    "tus limitaciones", "cuales son tus limitaciones", "en que eres bueno",
-    "who are you", "what are you", "what do you do", "how do you work",
-    "are you online", "are you there", "are you connected", "are you available",
-    "can you talk", "what is your name", "what's your name"
-}
 CORTESIA = {"gracias", "muchas gracias", "vale", "ok", "okay", "entiendo",
             "perfecto", "de acuerdo", "listo", "adios", "hasta luego"}
 
+# Patrones anclados: una mención a "tú" no basta para convertir una consulta
+# temática en META. El patrón debe preguntar por la identidad/capacidad de H27.
+_META_PATTERNS = {
+    "IDENTIDAD": (
+        r"^(?:quien eres(?: tu)?|que eres(?: tu)?|que es h27|quien es h27|"
+        r"presentate|identificate|como te llamas|cual es tu nombre|"
+        r"como te puedo llamar|tu nombre|eres h27|who are you|what are you|"
+        r"what is your name|introduce yourself|identify yourself)$",
+    ),
+    "CAPACIDADES": (
+        r"^(?:que haces|para que sirves|como funcionas|que puedes hacer|"
+        r"que sabes hacer|que eres capaz de hacer|cuales son tus capacidades|"
+        r"que capacidades tienes|tus capacidades|cuales son tus cualidades|"
+        r"que cualidades tienes|tus cualidades|que habilidades tienes|"
+        r"tus habilidades|tus fortalezas|en que eres bueno|"
+        r"what do you do|how do you work)$",
+    ),
+    "LIMITES": (
+        r"^(?:cuales son tus limitaciones|que limitaciones tienes|"
+        r"tus limitaciones|que no puedes hacer|que no sabes hacer|"
+        r"cuales son tus limites|cuales son tus limitaciones|"
+        r"what are your limitations)$",
+    ),
+    "CONEXION": (
+        r"^(?:estas online|estas conectado|estas conectada|sigues ahi|"
+        r"estas disponible|puedes hablar|tienes internet|"
+        r"tienes acceso a internet|estas conectado a internet|"
+        r"are you online|are you there|are you connected|are you available|"
+        r"can you talk)$",
+    ),
+    "DIALOGO": (
+        r"^(?:me entiendes|puedes entenderme|recuerdas lo que dije|"
+        r"puedes seguir el contexto|que sigue|qe sige|qe sigue|que sige|"
+        r"ke sigue|y ahora|que hacemos ahora|continuamos|como seguimos)$",
+    ),
+}
 
 def _normalizar(texto):
-    texto = unicodedata.normalize("NFD", texto.lower())
+    texto = unicodedata.normalize("NFD", str(texto or "").lower())
     texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
     return re.sub(r"[^a-z0-9 ]", " ", texto)
 
@@ -57,32 +77,35 @@ def _distancia_edicion_uno(a, b):
     return diferencias <= 1
 
 
+def tipo_meta(texto):
+    """Devuelve el subtipo META o None; no clasifica preguntas temáticas."""
+    t = re.sub(r"\s+", " ", _normalizar(texto)).strip()
+    for categoria, patrones in _META_PATTERNS.items():
+        if any(re.fullmatch(patron, t) for patron in patrones):
+            return categoria
+    return None
+
+
 def classify_intent(texto):
     t = re.sub(r"\s+", " ", _normalizar(texto)).strip()
     if t in SALUDOS:
         return "SALUDO"
-    if t in META:
+    if tipo_meta(t):
         return "META"
     if t in CORTESIA:
         return "CORTESIA"
-    # Reconoce preguntas directas sobre identidad aunque incluyan puntuación
-    # o pequeñas variaciones de formulación.
-    if t in {"tu nombre", "como te llamas", "cual es tu nombre",
-             "como te puedo llamar", "quien eres tu", "eres h27"}:
-        return "META"
-    # Tolera un error tipográfico en mensajes breves de una sola palabra.
-    # No se aplica a frases ni a tickers con separadores, como H9LA:GR.
+    # Tolera errores tipográficos solo en saludos/cortesías breves.
     if len(t.split()) == 1 and 3 <= len(t) <= 6:
         if any(_distancia_edicion_uno(t, saludo) for saludo in SALUDOS
                if " " not in saludo and 3 <= len(saludo) <= 6):
             return "SALUDO"
         if any(_distancia_edicion_uno(t, palabra) for palabra in ("gracias", "gracia", "vale", "listo")):
             return "CORTESIA"
-    # Un saludo al inicio no debe ocultar una pregunta factual posterior.
+    # Un saludo seguido de una pregunta temática no oculta esa consulta.
     for saludo in sorted(SALUDOS, key=len, reverse=True):
         if t.startswith(saludo + " "):
             resto = t[len(saludo):].strip()
-            if resto in META:
+            if tipo_meta(resto):
                 return "META"
             if resto in CORTESIA:
                 return "CORTESIA"
