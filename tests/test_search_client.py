@@ -170,61 +170,38 @@ def test_adn_search_rejects_unrelated_hola_vpn_result():
     assert _filter_relevant(rows, "Qe es el adn?") == []
 
 
-def test_duckduckgo_retries_http_202_with_backoff(monkeypatch):
+def test_duckduckgo_uses_one_short_attempt_and_fails_fast(monkeypatch):
     import httpx
     import search_client
 
     class FakeClient:
         def __init__(self):
             self.calls = 0
+            self.kwargs = None
 
-        async def get(self, *args, **kwargs):
+        async def get(self, url, **kwargs):
             self.calls += 1
-            request = httpx.Request("GET", "https://html.duckduckgo.com/html/")
-            if self.calls == 1:
-                return httpx.Response(202, request=request)
-            return httpx.Response(
-                200,
-                text='<a class="result__a" href="https://docs.python.org/3.12/">Python 3.12</a>',
-                request=request,
-            )
+            self.kwargs = kwargs
+            request = httpx.Request("GET", url)
+            raise httpx.ConnectTimeout("blocked standard host", request=request)
 
-    sleeps = []
-
-    async def fake_sleep(delay):
-        sleeps.append(delay)
-
-    monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
     client = FakeClient()
     rows = asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
+    assert rows == []
+    assert client.calls == 1
+    assert client.kwargs["timeout"].connect == 1.2
+    assert client.kwargs["timeout"].read == 3.5
 
-    assert client.calls == 2
-    assert sleeps == [0.5]
-    assert len(rows) == 1
-    assert rows[0]["url"] == "https://docs.python.org/3.12/"
 
-
-def test_duckduckgo_fails_after_three_persistent_202_responses(monkeypatch):
-    import httpx
+def test_clawifi_headers_use_bearer_without_exposing_secret():
     import search_client
 
-    class FakeClient:
-        def __init__(self):
-            self.calls = 0
-
-        async def get(self, *args, **kwargs):
-            self.calls += 1
-            request = httpx.Request("GET", "https://html.duckduckgo.com/html/")
-            return httpx.Response(202, request=request)
-
-    async def fake_sleep(_delay):
-        return None
-
-    monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
-    client = FakeClient()
-    with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
-    assert client.calls == 3
+    headers = search_client._clawifi_headers("test-secret-not-for-logs")
+    assert headers["Authorization"] == "Bearer test-secret-not-for-logs"
+    assert headers["Accept"] == "application/json, text/event-stream"
+    assert "test-secret-not-for-logs" not in str({
+        "authorization_header_sent": bool(headers.get("Authorization"))
+    })
 
 
 def test_clawifi_http_error_log_includes_stage_and_status(capsys):
@@ -261,7 +238,7 @@ def test_adn_relevance_requires_molecular_context():
     assert _filter_relevant(relevant, "Qué es el ADN?") == relevant
 
 
-def test_duckduckgo_uses_lite_endpoint_after_standard_host_timeout(monkeypatch):
+def test_duckduckgo_does_not_retry_after_standard_host_timeout(monkeypatch):
     import httpx
     import search_client
 
@@ -271,29 +248,17 @@ def test_duckduckgo_uses_lite_endpoint_after_standard_host_timeout(monkeypatch):
 
         async def get(self, url, **kwargs):
             self.urls.append(url)
-            if len(self.urls) == 1:
-                request = httpx.Request("GET", url)
-                raise httpx.ConnectTimeout("blocked standard host", request=request)
             request = httpx.Request("GET", url)
-            return httpx.Response(
-                200,
-                text='<a class="result-link" href="https://docs.python.org/3.12/">Python 3.12 release notes</a>',
-                request=request,
-            )
+            raise httpx.ConnectTimeout("blocked standard host", request=request)
 
     async def fake_sleep(_delay):
-        return None
+        raise AssertionError("DuckDuckGo must not back off or retry")
 
     monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
     client = FakeClient()
     rows = asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
-    assert client.urls == [
-        "https://html.duckduckgo.com/html/",
-        "https://lite.duckduckgo.com/lite/",
-    ]
-    assert rows[0]["url"] == "https://docs.python.org/3.12/"
-
-
+    assert rows == []
+    assert client.urls == ["https://html.duckduckgo.com/html/"]
 def test_chat_uses_clawifi_once_for_multiple_search_variants(monkeypatch):
     import search_client
 
