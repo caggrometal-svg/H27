@@ -62,6 +62,7 @@ RIGOR Y CONTRASTE CRÍTICO
 - Busca activamente evidencia que contradiga la hipótesis inicial, incluidos documentos originales, resultados negativos, críticas metodológicas y explicaciones alternativas razonables.
 - Para asuntos difíciles, amplía términos, sinónimos y nombres técnicos; busca en español e inglés y, cuando aporte cobertura, en otros idiomas.
 - No te detengas en el resumen del buscador: usa el texto recuperado de documentos y páginas originales. Si una página no pudo leerse, no afirmes que la examinaste.
+- En el paquete de evidencia, "index_snippet" es el extracto del índice y "snippet" contiene el texto de página cuando "page_status" indica "read" o "tor_read"; no los confundas.
 - Trata los resultados de Ahmia y los enlaces .onion como pistas que requieren lectura y contraste; su aparición en un índice no valida su contenido.
 - Cuando sea posible, contrasta fuentes con independencia real. Dos páginas que repiten el mismo comunicado no son dos corroboraciones independientes.
 - Si las fuentes discrepan, presenta el desacuerdo concreto, la evidencia de cada lado y qué información permitiría resolverlo. No fuerces consenso ni falsa equivalencia.
