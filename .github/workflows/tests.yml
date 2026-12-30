@@ -391,30 +391,38 @@ jobs:
               "AHMIA_HTTP", q9["tor_http_status"],
               "QUERY_ATTEMPTS", q9["query_attempts"],
               "ONION_URLS", onion_urls,
+              "INDEXED_ONION_URLS", q9.get("tor_indexed_url_count", 0),
+              "FILTERED_ONION_URLS", q9.get("tor_rejected_url_count", 0),
               "CONFIDENCE", q9["confidence"],
           )
-          assert q9["tor_status"] in {"ok", "empty"}
+          assert q9["tor_status"] in {"ok", "empty", "filtered"}
           assert q9["socks_status"] == "active"
           assert q9["tor_http_status"] == 200
           assert q9["query_attempts"] > 0
           assert q9["onion_url_count"] == len(onion_urls) and len(onion_urls) > 0
+          assert q9.get("tor_indexed_url_count", 0) >= q9["onion_url_count"]
+          assert q9.get("tor_rejected_url_count", 0) == (
+              q9.get("tor_indexed_url_count", 0) - q9["onion_url_count"]
+          )
           # Finding an indexed onion URL is not proof that its contents or claims are true.
           # Q9 availability is tested separately from factual confidence.
-          # Every accepted onion hit must carry multiple infosec signals.
+          # Every accepted onion hit must have a security domain and technical context.
+          domain_signals = {
+              "security", "seguridad", "cyber", "cybersecurity", "ciberseguridad",
+              "infosec", "informatica", "information",
+          }
+          context_signals = {
+              "computer", "network", "software", "vulnerability", "penetration",
+              "pentest", "malware", "phishing", "encryption", "cryptography",
+              "forensics", "tools", "resources", "defensive", "testing", "audit",
+              "auditing", "incident", "response", "privacy", "exploit", "patch",
+              "hardening", "osint", "investigation", "redes", "sistemas",
+          }
           for source in q9["source_links"]:
               if ".onion" in source["url"].lower():
                   indexed_text = (source.get("title", "") + " " + source.get("snippet", "")).lower()
-                  signals = {
-                      term for term in (
-                          "security", "seguridad", "cyber", "cybersecurity",
-                          "ciberseguridad", "infosec", "informatica", "information",
-                          "computer", "network", "software", "vulnerability",
-                          "penetration", "pentest", "malware", "phishing",
-                          "encryption", "cryptography",
-                      ) if term in indexed_text
-                  }
-                  assert ("cybersecurity" in signals or "ciberseguridad" in signals
-                          or "infosec" in signals or len(signals) >= 2), source
+                  assert any(term in indexed_text for term in domain_signals), source
+                  assert any(term in indexed_text for term in context_signals), source
           assert q8["sources"] == [] and "Puedo analizar consultas" in q8["answer"]
           print("Q1-Q8 production conversational, relevance and source assertions passed")
           PY
