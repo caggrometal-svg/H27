@@ -1,23 +1,31 @@
 # H27 — Honestidad27
 
-H27 es un motor de análisis heurístico propio. Separa hechos recuperados, interpretación, especulación e incertidumbre; consulta fuentes públicas y expone la procedencia y alineación léxica de cada fuente.
+H27 es una IA híbrida: combina un modelo generativo de lenguaje con un núcleo Python dedicado a investigación web, procedencia de fuentes, extracción de afirmaciones y detección de contradicciones.
 
 ## Arquitectura
 
-H27 utiliza exclusivamente un motor heurístico propio implementado en Python: clasificación de intención, construcción de consultas, búsqueda web, clasificación de dominios, extracción de afirmaciones, detección léxica de contradicciones y puntuación de confianza mediante Jaccard. No hay un proveedor generativo en la ruta de ejecución.
+1. **Capa cognitiva:** Groq sirve OpenAI GPT-OSS 120B (openai/gpt-oss-120b) con esfuerzo de razonamiento alto. Comprende lenguaje natural, mantiene diálogo contextual y redacta respuestas.
+2. **Orquestador Python:** clasifica intenciones, construye consultas y ejecuta búsqueda web. Conserva el control del flujo y no delega la verificación al modelo.
+3. **Capa de evidencia:** clasifica dominios, extrae afirmaciones, detecta contradicciones y calcula señales heurísticas de confianza.
+4. **Síntesis fundamentada:** el modelo recibe un paquete acotado de fuentes y afirmaciones. Debe citar únicamente las referencias recibidas, reconocer discrepancias y distinguir conocimiento general de hechos contrastados.
+5. **Degradación segura:** si Groq no está configurado o no responde, H27 utiliza la respuesta local Python y marca claramente que no se usó el modelo generativo.
 
-## Independencia
+## Clave API y seguridad
 
-H27 no utiliza modelos de lenguaje externos. Todo el razonamiento se ejecuta en código Python auditable. No requiere claves de proveedores externos.
+- El usuario introduce su propia clave Groq desde la interfaz. Se conserva en sessionStorage durante la sesión del navegador; no se escribe en localStorage, repositorio, base de datos ni variables de Render.
+- Para evitar exponer la clave directamente a un proveedor desde el código cliente, la aplicación la envía por HTTPS en el encabezado X-Groq-API-Key al endpoint proxy /llm/chat. El backend la mantiene solo durante la solicitud y la reenvía a Groq; no implementa persistencia de la clave.
+- El proxy fija proveedor, modelo y parámetros; limita el tamaño de los mensajes y aplica un límite separado de solicitudes.
+- No usar la clave en equipos compartidos. Una clave introducida en el navegador sigue siendo accesible para código ejecutado en esa sesión; un dispositivo comprometido o una vulnerabilidad XSS puede exponerla.
+- El uso del modelo depende del plan, límites y precios vigentes de Groq. No se promete gratuidad ni se genera consumo hasta que el usuario configure la clave y envíe una consulta.
 
 ## Limitaciones conocidas
 
-- Utiliza reglas heurísticas y coincidencia léxica; no posee comprensión semántica avanzada.
-- Jaccard mide coincidencia léxica, no equivalencia semántica; puede confundir diferencias de vocabulario con diferencias de significado.
-- Los snippets y títulos recuperados no equivalen a verificar el documento original completo.
-- La puntuación de confianza es una heurística explicable, no una probabilidad científica de que una afirmación sea verdadera.
+- GPT-OSS 120B es un modelo generativo; puede equivocarse, alucinar o interpretar mal una pregunta. El razonamiento alto mejora el análisis, pero no garantiza verdad.
+- La búsqueda utiliza títulos y fragmentos recuperados; no equivale siempre a leer y verificar el documento original completo.
+- La puntuación de confianza Python es una heurística explicable, no una probabilidad científica.
 - La clasificación de dominios describe procedencia, no demuestra veracidad ni independencia.
 - El rate limiting en memoria se aplica por proceso y se reinicia al reiniciar la instancia.
+- El proxy inicial integra Groq y un modelo fijo. La abstracción multi-proveedor (OpenRouter/Gemini) queda como ampliación, no como fallback automático.
 - La APK debug debe instalarse y probarse en un dispositivo Android físico antes de certificar la experiencia móvil.
 
 ## Dependencias
@@ -29,7 +37,7 @@ H27 usa las siguientes dependencias directas:
 - `webrouter` — librería de búsqueda HTTP pública sin API key, usada como fallback de Clawifi.
 - `pytest` — dependencia de desarrollo y pruebas automatizadas; no participa en la ejecución de producción.
 
-H27 NO utiliza proveedores de modelos de lenguaje (LLM) externos. No hay Groq, OpenRouter, Gemini, OpenAI, Anthropic, HuggingFace ni equivalente en dependencias ni en código. Todo el razonamiento se ejecuta en Python auditable.
+El acceso a Groq usa HTTPX, ya incluido como dependencia directa. No se instala un SDK adicional ni se almacena una clave en el servidor.
 
 Cualquier dependencia transitiva introducida por `webrouter` es responsabilidad de esa librería y se documenta en su propio repositorio.
 
