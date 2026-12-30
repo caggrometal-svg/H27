@@ -19,6 +19,13 @@ def _jaccard(a, b):
     return len(ta & tb) / len(union) if union else 0.0
 
 
+def _texto_fuente(fuente):
+    return str(
+        fuente.get("page_text") or fuente.get("snippet")
+        or fuente.get("index_snippet") or fuente.get("title") or ""
+    )
+
+
 _MULTI_LABEL_SUFFIXES = {
     "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
     "org.au", "edu.au", "gov.au", "co.nz", "org.nz", "co.jp",
@@ -58,7 +65,7 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         if url:
             claims_por_fuente.setdefault(url, []).append(str(claim.get("texto", "")))
 
-    breakdown, alineadas, domains = [], [], set()
+    breakdown, alineadas, domains, independent_texts = [], [], set(), []
     for fuente in fuentes:
         url = str(fuente.get("url", ""))
         tipo = str(fuente.get("tipo", "DESCONOCIDA"))
@@ -69,17 +76,32 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
         j = max((_jaccard(principal, claim) for claim in contenido_claims), default=0.0)
         aligned = bool(contenido_claims and j > UMBRAL_ALINEACION)
         domain = _independence_domain(urlparse(url).hostname or "")
+        independent = False
         if aligned:
             alineadas.append(fuente)
-            if domain:
+            source_text = _texto_fuente(fuente)
+            source_tokens = _terminos(source_text)
+            duplicate_content = (
+                len(source_tokens) >= 3
+                and any(_jaccard(source_text, previous) >= 0.90 for previous in independent_texts)
+            )
+            independent = bool(domain and domain not in domains and not duplicate_content)
+            if independent:
                 domains.add(domain)
-            reason = f"claim_alineado: jaccard {j:.3f}"
+                if source_text:
+                    independent_texts.append(source_text)
+                reason = f"claim_alineado: jaccard {j:.3f}; dominio y contenido distintos"
+            elif duplicate_content:
+                reason = "contenido duplicado: no cuenta como corroboración independiente"
+            else:
+                reason = "dominio repetido o no identificable: no cuenta como independiente"
         else:
             reason = "sin_claim_verificable" if not contenido_claims else f"claim_no_alineado: jaccard {j:.3f}"
         breakdown.append({
             "fuente": url, "tipo": tipo, "peso": float(fuente.get("peso", 0.0) or 0.0),
             "jaccard": round(j, 3), "aporte": 0.0,
-            "aplica": aligned, "alineada": aligned, "razon": reason,
+            "aplica": aligned, "alineada": aligned, "independiente": independent,
+            "razon": reason,
         })
         _LOG.debug("confidence source=%s aligned=%s jaccard=%.4f", url, aligned, j)
 
