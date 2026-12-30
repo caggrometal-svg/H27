@@ -156,6 +156,7 @@ async def chat(request: ChatRequest):
         "contradictions": conflictos[:8] if mostrar_fuentes else [],
         "confidence": confianza if mostrar_fuentes else None,
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
+        "tor_status": resultado.get("tor_status", "disabled"),
         "engine": "heuristic-python", "external_models_configured": False,
     }
 

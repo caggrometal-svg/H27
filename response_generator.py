@@ -52,6 +52,19 @@ def _respaldo_claim(claim, fuentes, confianza, claims):
     return (confianza or {}).get("level") in {"MEDIA", "ALTA"}
 
 
+def _sintesis_fuente_oficial(fuentes):
+    for fuente in fuentes or []:
+        host = _dominio(fuente.get("url", ""))
+        titulo = str(fuente.get("title") or "").strip()
+        if host == "ahmia.fi" or host.endswith(".ahmia.fi"):
+            return (
+                f"La fuente oficial consultada es Ahmia — {titulo} ({fuente.get('url', '')}). "
+                "El título la identifica como un buscador de servicios ocultos de Tor. "
+                "Esto no verifica la seguridad ni la legitimidad de los sitios .onion encontrados."
+            )
+    return RESPUESTA_NO_VERIFICABLE
+
+
 def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza, history=None):
     if intent == "SALUDO":
         return "Hola. ¿Qué quieres revisar?"
@@ -95,7 +108,7 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
                         else RESPUESTA_NO_VERIFICABLE)
         else:
             sintesis = (construir_perspectiva(fuentes, claims_respaldo, contradicciones_reales)
-                        if claims_respaldo else RESPUESTA_NO_VERIFICABLE)
+                        if claims_respaldo else _sintesis_fuente_oficial(fuentes))
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
         return "\n".join(lineas)

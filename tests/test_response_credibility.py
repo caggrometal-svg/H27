@@ -41,3 +41,18 @@ def test_corroboration_requires_two_independent_domains():
         {"level": "BAJA"},
         [claim, duplicate],
     )
+
+
+
+def test_official_ahmia_source_gets_bounded_source_grounded_summary():
+    answer = response_generator.generar_respuesta(
+        "Busca fuentes verificables sobre Ahmia, el buscador de servicios onion",
+        "CONSULTA",
+        {"status": "ok"},
+        [{"url": "https://ahmia.fi/", "title": "Ahmia — Search Tor Hidden Services",
+          "tipo": "OFICIAL", "peso": 1.0}],
+        [], [], {"level": "MEDIA"},
+    )
+    assert "Ahmia" in answer
+    assert "buscador de servicios ocultos de Tor" in answer
+    assert "no verifica la seguridad" in answer

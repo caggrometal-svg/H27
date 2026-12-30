@@ -68,3 +68,16 @@ def test_exact_015_alignment_does_not_add():
     assert result["breakdown"][0]["jaccard"] == 0.15
     assert result["breakdown"][0]["aporte"] == 0.0
     assert result["breakdown"][0]["aplica"] is False
+
+
+
+def test_named_entity_in_query_aligns_official_source():
+    source = {"url": "https://ahmia.fi/", "tipo": "OFICIAL", "peso": 1.0,
+              "title": "Ahmia — Search Tor Hidden Services", "snippet": ""}
+    result = confidence_scorer.puntuar_confianza(
+        [], [source], [], claim_principal="Busca fuentes verificables sobre Ahmia, el buscador de servicios onion"
+    )
+    assert result["fuentes_alineadas"] == 1
+    assert result["breakdown"][0]["aplica"] is False
+    assert "entidad_ancla" in result["breakdown"][0]["razon"]
+    assert result["score"] == 0.5

@@ -62,3 +62,9 @@ def test_claims_from_same_source_are_not_cross_source_contradictions():
         {"texto": "Entonces, ¿la Tierra es redonda o plana?", "fuente": "https://example.org/article"},
     ]
     assert contradiction_detector.detectar_contradicciones(claims) == []
+
+
+
+def test_ahmia_is_classified_as_its_official_project_domain():
+    assert source_classifier.clasificar_url("https://ahmia.fi/about/")["tipo"] == "OFICIAL"
+    assert source_classifier.clasificar_url("https://example.onion/")["tipo"] == "DESCONOCIDA"
