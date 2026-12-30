@@ -302,7 +302,10 @@ def test_chat_uses_clawifi_once_for_multiple_search_variants(monkeypatch):
         calls.append(query)
         return []
 
+    webrouter_calls = []
+
     async def webrouter(query):
+        webrouter_calls.append(query)
         return _norm([{
             "title": "Earth is not flat",
             "url": "https://example.org/earth",
@@ -318,5 +321,6 @@ def test_chat_uses_clawifi_once_for_multiple_search_variants(monkeypatch):
 
     result = asyncio.run(search_client.buscar("la tierra es plana"))
     assert len(calls) == 1
+    assert len(webrouter_calls) == 1
     assert result["status"] == "ok"
     assert "WebRouter" in result["provider"]
