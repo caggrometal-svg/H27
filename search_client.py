@@ -222,10 +222,24 @@ async def _clawifi(query):
     """Cliente MCP Streamable HTTP: negociación, sesión y versión de protocolo."""
     started = time.monotonic()
     auth_key = os.getenv("CLAWIFI_API_KEY", "").strip()
-    auth_headers = {"Authorization": f"Bearer {auth_key}"} if auth_key else {}
-    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                 headers={"User-Agent": USER_AGENT}) as client:
-        base_headers = {"Accept": "application/json, text/event-stream", **auth_headers}
+    if not auth_key:
+        _provider_log("Clawifi", started, [], "configuration_error",
+                      "MissingConfiguration", extra={
+                          "error": "CLAWIFI_API_KEY no definida",
+                          "authorization_header_sent": False,
+                      })
+        raise RuntimeError("CLAWIFI_API_KEY no definida")
+    # Una única fuente de cabeceras para initialize, notification y tools/call.
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/event-stream",
+        "Authorization": f"Bearer {auth_key}",
+    }
+    auth_header_sent = "Authorization" in headers
+    _provider_log("Clawifi", started, [], "request_start",
+                  extra={"authorization_header_sent": auth_header_sent})
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+        base_headers = dict(headers)
         init = await client.post(URL, headers=base_headers, json={
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {
@@ -234,7 +248,7 @@ async def _clawifi(query):
                 "clientInfo": {"name": "H27", "version": "2.2"},
             },
         })
-        _clawifi_raise_for_status(init, "initialize", started, bool(auth_key))
+        _clawifi_raise_for_status(init, "initialize", started, auth_header_sent)
         initialized = _parse_mcp_response(init)
         if initialized.get("error"):
             raise RuntimeError("falló la inicialización MCP")
