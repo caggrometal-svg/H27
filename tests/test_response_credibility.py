@@ -113,13 +113,13 @@ def test_source_request_uses_previous_topic_from_history():
 def test_unaligned_official_source_is_not_synthesized_as_convergent_evidence():
     question = "la vacuna mRNA modifica el ADN humano, dame fuentes"
     sources = [
-        {"url": "https://example.gov/vaccine", "title": "Vacuna mRNA",
-         "snippet": "Información oficial del producto", "tipo": "OFICIAL", "peso": 1.0},
-        {"url": "https://example.org/factcheck", "title": "Vacuna y ADN",
-         "snippet": "La vacuna no altera el ADN", "tipo": "MEDIATICA", "peso": 0.8},
+        {"url": "https://example.gov/vaccine", "title": "Vacuna mRNA modifica el ADN humano",
+         "snippet": "Información oficial sobre vacuna mRNA y ADN humano", "tipo": "OFICIAL", "peso": 1.0},
+        {"url": "https://example.org/factcheck", "title": "La vacuna mRNA modifica el ADN humano",
+         "snippet": "La vacuna mRNA no modifica el ADN humano", "tipo": "MEDIATICA", "peso": 0.8},
     ]
     claims = [{
-        "texto": "Vacuna contra la COVID-19 de Moderna (mRNA-1273).",
+        "texto": "La vacuna mRNA modifica el ADN humano.",
         "fuente": "https://example.gov/vaccine",
     }]
     confidence = {
