@@ -326,6 +326,8 @@ async def health():
             "llm_key_persisted": server_key_configured,
             "server_llm_ready": server_key_configured,
             "rate_limit_ip_source": "x-forwarded-for-first-hop-or-remote-peer",
+            "rate_limit_store": RATE_LIMIT_STORE_MODE,
+            "rate_limit_store_degraded": RATE_LIMIT_STORE_MODE != "redis",
             "api_keys_required": False,
             "client_llm_api_key_required": not server_key_configured,
             "web_search": "Clawifi + WebRouter + DuckDuckGo + Bing RSS",
@@ -334,7 +336,10 @@ async def health():
 
 @app.get("/ready")
 async def ready():
-    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator", "llm_provider": "Groq optional"}
+    return {"status": "ready", "app": "H27", "engine": "python-research-orchestrator",
+            "rate_limit_store": RATE_LIMIT_STORE_MODE,
+            "rate_limit_store_degraded": RATE_LIMIT_STORE_MODE != "redis",
+            "llm_provider": "Groq optional"}
 
 
 def _consulta_con_contexto(pregunta, history):
