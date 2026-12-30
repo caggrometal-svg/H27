@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -59,6 +60,31 @@ end
 return count
 """
 
+_RATE_LIMIT_FALLBACK = {}
+_RATE_LIMIT_LOCK = asyncio.Lock()
+_RATE_LIMIT_LAST_CLEAN = 0.0
+RATE_LIMIT_STORE_MODE = "redis"
+
+
+async def _fallback_rate_limit_count(key, ttl):
+    global _RATE_LIMIT_LAST_CLEAN
+    now = time.monotonic()
+    async with _RATE_LIMIT_LOCK:
+        if now - _RATE_LIMIT_LAST_CLEAN >= 60:
+            expired = [item for item, value in _RATE_LIMIT_FALLBACK.items() if value[1] <= now]
+            for item in expired:
+                _RATE_LIMIT_FALLBACK.pop(item, None)
+            _RATE_LIMIT_LAST_CLEAN = now
+        count, expires = _RATE_LIMIT_FALLBACK.get(key, (0, now + ttl))
+        if expires <= now:
+            count, expires = 0, now + ttl
+        count += 1
+        _RATE_LIMIT_FALLBACK[key] = (count, expires)
+        if len(_RATE_LIMIT_FALLBACK) > 10000:
+            for item in list(_RATE_LIMIT_FALLBACK)[:2000]:
+                _RATE_LIMIT_FALLBACK.pop(item, None)
+        return count
+
 
 @app.middleware("http")
 async def enforce_rate_limit(request: Request, call_next):
@@ -88,18 +114,18 @@ async def enforce_rate_limit(request: Request, call_next):
         retry_after = max(1, 60 - int(now.timestamp()) % 60)
         rate_key = f"h27:ratelimit:llm:{client_ip}:{bucket}"
 
+    global RATE_LIMIT_STORE_MODE
     try:
         count = await redis_client.eval(_RATE_LIMIT_SCRIPT, 1, rate_key, ttl)
+        RATE_LIMIT_STORE_MODE = "redis"
     except (RedisError, OSError, asyncio.TimeoutError) as exc:
+        RATE_LIMIT_STORE_MODE = "memory_fallback"
         print(json.dumps({
-            "event": "rate_limit_storage_error",
+            "event": "rate_limit_storage_fallback",
             "path": path,
             "error_type": type(exc).__name__,
         }), flush=True)
-        return JSONResponse(
-            status_code=503,
-            content={"error": "rate_limit_storage_unavailable"},
-        )
+        count = await _fallback_rate_limit_count(rate_key, ttl)
 
     if count > limit:
         return JSONResponse(
