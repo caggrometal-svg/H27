@@ -527,3 +527,28 @@ def test_tor_filter_does_not_accept_bare_cybersecurity_label():
     assert search_client._filter_tor_relevant(
         rows, "servicios ocultos relacionados con seguridad informática"
     ) == []
+
+
+def test_search_aggregates_clawifi_webrouter_and_public_indexes(monkeypatch):
+    import search_client
+
+    async def clawifi(_query):
+        return [{"title": "Alpha evidence", "url": "https://alpha.example/report",
+                 "snippet": "Relevant topic research."}]
+
+    async def webrouter(_query):
+        return [{"title": "Beta evidence", "url": "https://beta.example/report",
+                 "snippet": "Relevant topic analysis."}]
+
+    async def public(_query):
+        return ([{"title": "Gamma evidence", "url": "https://gamma.example/report",
+                  "snippet": "Relevant topic study."}], "DuckDuckGo+Bing RSS")
+
+    monkeypatch.setattr(search_client, "_clawifi", clawifi)
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+
+    rows, provider, errors = asyncio.run(search_client._buscar_una("relevant topic"))
+    assert len(rows) == 3
+    assert provider == "Clawifi+WebRouter+DuckDuckGo+Bing RSS"
+    assert errors == []
