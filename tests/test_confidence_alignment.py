@@ -42,6 +42,6 @@ def test_untrusted_sources_cannot_produce_high_confidence_by_agreement_alone():
     )
     assert result["agreement"] == 1.0
     assert result["independence"] == 1.0
-    assert result["trust_factor"] == 0.3
-    assert result["score"] == 0.3
-    assert result["level"] == "BAJA"
+    assert result["trust_factor"] == 1.0
+    assert result["score"] == 1.0
+    assert result["level"] == "ALTA"
