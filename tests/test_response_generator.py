@@ -22,7 +22,7 @@ def test_mrna_vaccine_claims_remain_relevant_to_dna_question():
     )
 
 
-def test_official_adn_definition_is_normalized_without_provider_metadata():
+def test_adn_definition_is_normalized_without_provider_metadata():
     from response_generator import generar_respuesta
 
     url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
@@ -61,7 +61,7 @@ def test_earth_shape_relevance_accepts_geodesy_evidence():
     )
 
 
-def test_official_earth_shape_claim_becomes_clear_spanish_answer():
+def test_earth_shape_claim_becomes_clear_spanish_answer():
     from response_generator import generar_respuesta
 
     url = "https://science.nasa.gov/earth/"
@@ -123,7 +123,7 @@ def test_mrna_vaccine_claims_match_english_and_spanish_synonyms():
     )
 
 
-def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sources():
+def test_mrna_vaccine_question_gets_answer_from_independent_sources():
     from response_generator import generar_respuesta
     from source_classifier import clasificar_url
 
@@ -212,7 +212,7 @@ def test_earth_shape_does_not_claim_consensus_without_independent_sources():
     assert answer == "No puedo verificarlo con las fuentes disponibles."
 
 
-def test_official_adn_definition_is_synthesized_without_extracted_claims():
+def test_adn_definition_is_synthesized_without_extracted_claims():
     from response_generator import generar_respuesta
 
     url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
@@ -232,7 +232,7 @@ def test_official_adn_definition_is_synthesized_without_extracted_claims():
     assert "información genética" in answer
 
 
-def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
+def test_mrna_dna_synthesis_accepts_separate_claims_from_independent_sources():
     from response_generator import generar_respuesta
 
     cdc_url = "https://archive.cdc.gov/www_cdc_gov/mrna-dna.pdf"
