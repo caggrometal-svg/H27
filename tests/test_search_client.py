@@ -258,3 +258,65 @@ def test_adn_relevance_requires_molecular_context():
     }]
     assert _filter_relevant(unrelated, "Qué es el ADN?") == []
     assert _filter_relevant(relevant, "Qué es el ADN?") == relevant
+
+
+def test_duckduckgo_uses_lite_endpoint_after_standard_host_timeout(monkeypatch):
+    import httpx
+    import search_client
+
+    class FakeClient:
+        def __init__(self):
+            self.urls = []
+
+        async def get(self, url, **kwargs):
+            self.urls.append(url)
+            if len(self.urls) == 1:
+                request = httpx.Request("GET", url)
+                raise httpx.ConnectTimeout("blocked standard host", request=request)
+            request = httpx.Request("GET", url)
+            return httpx.Response(
+                200,
+                text='<a class="result-link" href="https://docs.python.org/3.12/">Python 3.12 release notes</a>',
+                request=request,
+            )
+
+    async def fake_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(search_client.asyncio, "sleep", fake_sleep)
+    client = FakeClient()
+    rows = asyncio.run(search_client._duckduckgo("python 3.12 release notes", client))
+    assert client.urls == [
+        "https://html.duckduckgo.com/html/",
+        "https://lite.duckduckgo.com/lite/",
+    ]
+    assert rows[0]["url"] == "https://docs.python.org/3.12/"
+
+
+def test_chat_uses_clawifi_once_for_multiple_search_variants(monkeypatch):
+    import search_client
+
+    calls = []
+
+    async def clawifi(query):
+        calls.append(query)
+        return []
+
+    async def webrouter(query):
+        return _norm([{
+            "title": "Earth is not flat",
+            "url": "https://example.org/earth",
+            "snippet": "Evidence about the shape of planet Earth.",
+        }])
+
+    async def public(_query):
+        return [], "none"
+
+    monkeypatch.setattr(search_client, "_clawifi", clawifi)
+    monkeypatch.setattr(search_client, "_webrouter", webrouter)
+    monkeypatch.setattr(search_client, "_public_fallback", public)
+
+    result = asyncio.run(search_client.buscar("la tierra es plana"))
+    assert len(calls) == 1
+    assert result["status"] == "ok"
+    assert "WebRouter" in result["provider"]
