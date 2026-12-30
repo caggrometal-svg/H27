@@ -516,7 +516,7 @@ def _filter_tor_relevant(items, query):
         "digital forensics",
     )
     context_signals = context_signals | {
-        "research", "investigation", "resources", "tools", "defensive",
+        "investigation", "resources", "tools", "defensive",
         "testing", "audit", "auditing", "incident", "response", "privacy",
         "exploit", "exploitation", "patch", "hardening", "osint",
     }
