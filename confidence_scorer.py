@@ -68,12 +68,10 @@ def puntuar_confianza(claims, fuentes, contradicciones, claim_principal=None,
 
     agreement = len(alineadas) / total if total else 0.0
     independence = min(len(domains) / 3, 1.0)
-    aligned_weights = [
-        min(max(float(source.get("peso", 0.0) or 0.0), 0.0), 1.0)
-        for source in alineadas
-    ]
-    trust_factor = sum(aligned_weights) / len(aligned_weights) if aligned_weights else 0.0
-    score = round((0.7 * agreement + 0.3 * independence) * trust_factor, 2)
+    # Domain category is provenance metadata, not a truth score. Do not
+    # award extra credibility to government, corporate, media or alternative labels.
+    trust_factor = 1.0 if alineadas else 0.0
+    score = round(0.7 * agreement + 0.3 * independence, 2) if alineadas else 0.0
 
     contradictions_applied = sum(
         1 for item in contradicciones if item.get("tipo") != "temporal_variation"
