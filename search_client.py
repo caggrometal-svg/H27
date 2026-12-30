@@ -617,7 +617,7 @@ async def buscar(query):
     raw_tor_rows = tor_result.get("results", [])
     # Ahmia is an index, not a relevance oracle. Keep onion links only when
     # their indexed title/snippet matches the actual query variant used.
-    tor_query = tor_result.get("query_used") or query
+    tor_query = query
     relevant_tor_rows = _filter_tor_relevant(raw_tor_rows, tor_query)
     tor_rows = [
         row for row in relevant_tor_rows
