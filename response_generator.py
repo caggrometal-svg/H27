@@ -125,15 +125,25 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if intent == "META":
         categoria = tipo_meta(pregunta)
         if categoria == "IDENTIDAD":
-            return "Soy H27. Mi motor actual está implementado en Python y aplica reglas explícitas para clasificar consultas, contrastar resultados y comunicar incertidumbre."
+            return "Soy H27. No soy un modelo generativo: mi motor actual está implementado en Python y aplica reglas explícitas para clasificar consultas, contrastar resultados y comunicar incertidumbre."
         if categoria == "CAPACIDADES":
+            normalizada = unicodedata.normalize("NFD", pregunta.lower())
+            normalizada = "".join(c for c in normalizada if unicodedata.category(c) != "Mn")
+            if "memoria" in normalizada:
+                return ("La interfaz conserva el historial en el almacenamiento local del dispositivo. "
+                        "Eso no equivale a una memoria autónoma del motor ni garantiza sincronización "
+                        "entre dispositivos.")
             return ("Puedo conversar sobre el contexto inmediato, buscar información en la web, "
                     "comparar fuentes y señalar contradicciones. La calidad depende de la "
                     "relevancia y disponibilidad de esas fuentes.")
         if categoria == "LIMITES":
+            normalizada = unicodedata.normalize("NFD", pregunta.lower())
+            normalizada = "".join(c for c in normalizada if unicodedata.category(c) != "Mn")
+            if "conciencia" in normalizada:
+                return "No tengo conciencia, experiencias subjetivas ni sentimientos. Genero respuestas mediante reglas de software."
             return ("No tengo comprensión humana ni razonamiento general equivalente al de un "
                     "modelo de lenguaje. Mi motor actual es heurístico: puede fallar al interpretar "
-                    "frases ambiguas, extraer afirmaciones o evaluar fuentes. No debo inventar datos.")
+                    "frases ambiguas, extraer afirmaciones o evaluar fuentes.")
         if categoria == "CONEXION":
             return ("Puedo responder dentro de esta sesión. Eso no demuestra que la búsqueda web "
                     "o Tor estén disponibles; su estado se informa por separado en cada consulta.")
