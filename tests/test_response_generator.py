@@ -270,3 +270,17 @@ def test_mrna_dna_synthesis_accepts_separate_claims_from_each_official_source():
     )
     assert answer.startswith("La evidencia contrastada entre dos dominios independientes indica")
     assert "no modifican el ADN humano" in answer
+
+
+def test_copied_geodesy_pages_do_not_trigger_static_earth_synthesis():
+    repeated = (
+        "Earth is an oblate spheroid. Geodesy describes the geoid and Earth's shape "
+        "using the same copied measurements and identical wording."
+    )
+    sources = [
+        {"url": "https://first.example/earth", "snippet": repeated},
+        {"url": "https://second.example/copied", "snippet": repeated},
+    ]
+    assert _sintesis_tierra_forma(
+        "¿La Tierra es plana?", sources, [], {"score": 1.0}
+    ) is None
