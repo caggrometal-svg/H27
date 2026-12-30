@@ -163,7 +163,8 @@ def test_earth_shape_uses_official_geodesy_evidence_despite_media_noise():
         [{"tipo": "contradiction"}],
         {"level": "MEDIA"},
     )
-    assert answer == "No puedo verificarlo con las fuentes disponibles."
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer
 
 
 def test_earth_shape_does_not_claim_consensus_without_official_evidence():
@@ -185,3 +186,20 @@ def test_earth_shape_does_not_claim_consensus_without_official_evidence():
         {"level": "BAJA"},
     )
     assert answer == "No puedo verificarlo con las fuentes disponibles."
+
+
+def test_official_adn_definition_is_synthesized_without_extracted_claims():
+    from response_generator import generar_respuesta
+
+    url = "https://www.genome.gov/es/genetics-glossary/acido-desoxirribonucleico-adn"
+    answer = generar_respuesta(
+        "Qué es el ADN?", "CONSULTA", {"status": "ok"},
+        [{
+            "url": url, "tipo": "OFICIAL",
+            "title": "Ácido desoxirribonucleico (ADN)",
+            "snippet": "El ADN es la molécula que transporta información genética.",
+        }],
+        [], [], {"score": 0.0, "level": "BAJA"},
+    )
+    assert answer.startswith("El ADN (ácido desoxirribonucleico)")
+    assert "información genética" in answer

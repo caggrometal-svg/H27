@@ -204,48 +204,64 @@ def _sintesis_vacuna_mrna_adn(pregunta, fuentes, claims=None):
     )
 
 
-def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
-    """No fuerza una conclusión geofísica sin evidencia oficial o primaria pertinente."""
-    consulta = _tokens_contenido(pregunta)
-    if not {"tierra", "plana"} <= consulta:
+def _sintesis_adn_definicion(pregunta, fuentes, claims=None):
+    """Define ADN solo cuando una fuente primaria/oficial aporta la definición molecular."""
+    tokens = _tokens_contenido(pregunta)
+    if not ({"adn", "dna"} & tokens) or ({"mrna", "arnm", "rnam"} & tokens):
         return None
-    aligned_urls = {
-        item.get("fuente") for item in (confianza or {}).get("breakdown", [])
-        if item.get("aplica") and item.get("fuente")
-    }
-    oficiales = []
-    oblate = []
     for fuente in fuentes or []:
         if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
-            continue
-        url = str(fuente.get("url") or "")
-        if confianza and confianza.get("breakdown") and url not in aligned_urls:
-            continue
-        claim_text = " ".join(
-            str(claim.get("texto") or "")
-            for claim in (claims or [])
-            if str(claim.get("fuente") or "") == url
-        )
-        if not claim_text.strip():
             continue
         evidencia = " ".join((
             str(fuente.get("title") or ""),
             str(fuente.get("snippet") or ""),
-            claim_text,
+            " ".join(
+                str(claim.get("texto") or "")
+                for claim in (claims or [])
+                if str(claim.get("fuente") or "") == str(fuente.get("url") or "")
+            ),
+        ))
+        normalizada = unicodedata.normalize("NFKD", evidencia.lower())
+        normalizada = "".join(ch for ch in normalizada if not unicodedata.combining(ch))
+        tiene_adn = bool(re.search(r"\b(adn|dna)\b", normalizada))
+        tiene_nombre = "desoxirribonucleico" in normalizada or "deoxyribonucleic" in normalizada
+        tiene_definicion = bool(re.search(r"\b(molecula|molecule)\b", normalizada))
+        tiene_funcion = bool(re.search(r"\b(informacion genetica|genetic information|genetic instructions)\b", normalizada))
+        if tiene_adn and tiene_nombre and tiene_definicion and tiene_funcion:
+            return (
+                "El ADN (ácido desoxirribonucleico) es la molécula que almacena y "
+                "transmite la información genética de los seres vivos."
+            )
+    return None
+
+
+def _sintesis_tierra_forma(pregunta, fuentes, claims=None, confianza=None):
+    """Sintetiza la forma terrestre si una fuente oficial/primaria la describe directamente."""
+    consulta = _tokens_contenido(pregunta)
+    if not {"tierra", "plana"} <= consulta:
+        return None
+    for fuente in fuentes or []:
+        if fuente.get("tipo") not in TIPOS_RESPALDO_DIRECTO:
+            continue
+        evidencia = " ".join((
+            str(fuente.get("title") or ""),
+            str(fuente.get("snippet") or ""),
+            " ".join(
+                str(claim.get("texto") or "")
+                for claim in (claims or [])
+                if str(claim.get("fuente") or "") == str(fuente.get("url") or "")
+            ),
         ))
         if not _texto_relevante(evidencia, pregunta):
             continue
-        oficiales.append(fuente)
-        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & _tokens_contenido(evidencia):
-            oblate.append(fuente)
-    if not oblate:
-        return RESPUESTA_NO_VERIFICABLE
-    return (
-        "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
-        "casi esférico y ligeramente achatado en los polos. El geoide describe "
-        "variaciones del campo gravitatorio; no es una deformación física literal "
-        "de la superficie terrestre."
-    )
+        tokens = _tokens_contenido(evidencia)
+        if {"oblate", "spheroid", "ellipsoid", "esferoide", "elipsoide"} & tokens:
+            return (
+                "La Tierra no es plana: su forma global se aproxima a un esferoide oblato, "
+                "casi esférico y ligeramente achatado en los polos. El geoide describe "
+                "variaciones del campo gravitatorio terrestre."
+            )
+    return RESPUESTA_NO_VERIFICABLE
 
 
 def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza, history=None):
@@ -293,10 +309,13 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
     sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes, claims)
     sintesis_tierra = _sintesis_tierra_forma(pregunta_referencia, fuentes, claims, confianza)
+    sintesis_adn = _sintesis_adn_definicion(pregunta_referencia, fuentes, claims)
     if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
         return sintesis_vacuna_mrna
     if sintesis_tierra is not None and not solicita_fuentes(pregunta):
         return sintesis_tierra
+    if sintesis_adn and not solicita_fuentes(pregunta):
+        return sintesis_adn
     if solicita_fuentes(pregunta):
         fuentes_relevantes = [
             f for f in (fuentes or [])

@@ -318,11 +318,14 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
             "status": "ok",
             "provider": "Ahmia/Tor",
             "results": [{
-                "title": "Security service",
+                "title": "Cybersecurity service",
                 "url": "http://security123.onion/",
-                "snippet": "Hidden service accessible through Tor.",
+                "snippet": "Computer security resources and defensive tools.",
             }],
             "query_used": "security",
+            "socks_status": "active",
+            "http_status": 200,
+            "query_attempts": 1,
         }
 
     monkeypatch.setattr(search_client, "tor_enabled", lambda: True)
@@ -333,6 +336,10 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
         search_client.buscar("servicios ocultos relacionados con seguridad informática")
     )
     assert result["status"] == "ok"
+    assert result["socks_status"] == "active"
+    assert result["tor_http_status"] == 200
+    assert result["query_attempts"] == 1
+    assert result["onion_url_count"] == 1
     assert result["tor_status"] == "ok"
     assert any(row["url"].endswith(".onion/") for row in result["results"])
 
@@ -471,16 +478,22 @@ def test_real_clawifi_401_sends_auth_header_and_falls_back(monkeypatch, capsys):
     assert "test-key-not-a-real-secret" not in logged
 
 
-def test_tor_filter_accepts_partial_security_match_and_logs_discards(capsys):
+def test_tor_filter_rejects_generic_security_mentions_and_keeps_specific_infosec(capsys):
     import search_client
     rows = [
-        {"title": "Security research portal", "url": "http://security123.onion/",
-         "snippet": "Defensive tools"},
-        {"title": "Cooking recipes", "url": "http://food123.onion/",
-         "snippet": "Recipes and ingredients"},
+        {"title": "Cybersecurity research portal", "url": "http://cyber123.onion/",
+         "snippet": "Defensive computer security tools"},
+        {"title": "Security research portal", "url": "http://generic123.onion/",
+         "snippet": "General research"},
+        {"title": "Informatica blog", "url": "http://blog123.onion/",
+         "snippet": "Personal writing"},
+        {"title": "Escrow marketplace", "url": "http://market123.onion/",
+         "snippet": "Security for marketplace transactions"},
     ]
-    accepted = search_client._filter_tor_relevant(rows, "servicios ocultos relacionados con seguridad informática")
-    assert [row["url"] for row in accepted] == ["http://security123.onion/"]
+    accepted = search_client._filter_tor_relevant(
+        rows, "servicios ocultos relacionados con seguridad informática"
+    )
+    assert [row["url"] for row in accepted] == ["http://cyber123.onion/"]
     log = capsys.readouterr().out
-    assert '"discarded": 1' in log
-    assert "no_topic_match_in_title_or_description" in log
+    assert '"discarded": 3' in log
+    assert "insufficient_security_context" in log

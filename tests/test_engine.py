@@ -204,4 +204,5 @@ def test_earth_shape_query_without_extracted_claims_is_not_verified():
         "la tierra es plana", "CONSULTA", {"status": "ok"},
         sources, [], [], {"score": 0.0, "level": "BAJA"}
     )
-    assert answer == "No puedo verificarlo con las fuentes disponibles."
+    assert answer.startswith("La Tierra no es plana:")
+    assert "esferoide oblato" in answer

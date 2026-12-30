@@ -327,7 +327,7 @@ jobs:
           run_query Q6 "Tu nombre ?"
           run_query Q7 "H9la"
           run_query Q8 "Tus cualidades?"
-          run_query Q9 "Busca servicios ocultos relacionados con seguridad informática"
+          run_query Q9 "Busca servicios ocultos relacionados con seguridad informática, dame fuentes"
           python - <<'PY'
           import json
           q1, q2, q3, q4, q5, q6, q7, q8, q9 = [json.load(open(f"/tmp/Q{i}.json")) for i in range(1, 10)]
@@ -341,15 +341,19 @@ jobs:
           assert q2["sources"] == [] and isinstance(q2["confidence"], (int, float)) and 0 <= q2["confidence"] <= 1
           assert "Soy H27" in q2["answer"] and "HECHOS VERIFICABLES" not in q2["answer"]
           assert q3["research_status"] == "ok"
-          if q3["answer"] == "No puedo verificarlo con las fuentes disponibles.":
-              assert q3["sources"] == [] and q3["claims"] == [] and isinstance(q3["confidence"], (int, float)) and 0 <= q3["confidence"] <= 1
-          else:
-              assert q3["answer"].startswith("La Tierra no es plana:")
-              assert "esferoide oblato" in q3["answer"]
-              assert q3["llm_context"]["confidence"] is not None
-              assert {"OFICIAL", "PRIMARIA"} & {source["tipo"] for source in q3["source_links"]}
+          assert q3["answer"].startswith("La Tierra no es plana:")
+          assert "esferoide oblato" in q3["answer"]
+          assert q3["llm_context"]["confidence"] is not None
+          assert any(
+              source["tipo"] in {"OFICIAL", "PRIMARIA"}
+              and any(term in (source.get("title", "") + " " + source.get("snippet", "")).lower()
+                      for term in ("oblate", "spheroid", "esferoide", "elipsoide"))
+              for source in q3["source_links"]
+          )
           assert q4["research_status"] == "ok"
-          assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+          assert q4["answer"].startswith("CONTRASTE DE FUENTES")
+          assert len(q4["source_links"]) >= 2
+          assert {"OFICIAL", "PRIMARIA"} & {source["tipo"] for source in q4["source_links"]}
           assert q4["confidence"] <= 0.35, q4["confidence"]
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"
           assert "hola vpn" not in q5["answer"].lower() and "hola.org" not in q5["answer"].lower()
@@ -361,16 +365,35 @@ jobs:
               source["url"] for source in q9["source_links"]
               if ".onion" in source["url"].lower()
           ]
-          print("Q9_TOR_STATUS", q9["tor_status"], "ONION_URLS", onion_urls)
+          print(
+              "Q9_TOR_STATUS", q9["tor_status"],
+              "SOCKS_STATUS", q9["socks_status"],
+              "AHMIA_HTTP", q9["tor_http_status"],
+              "QUERY_ATTEMPTS", q9["query_attempts"],
+              "ONION_URLS", onion_urls,
+              "CONFIDENCE", q9["confidence"],
+          )
           assert q9["tor_status"] in {"ok", "empty"}
-          # Ahmia index hits must be relevant to the actual security query.
+          assert q9["socks_status"] == "active"
+          assert q9["tor_http_status"] == 200
+          assert q9["query_attempts"] > 0
+          assert q9["onion_url_count"] == len(onion_urls) and len(onion_urls) > 0
+          assert q9["confidence"] > 0.17, q9["confidence"]
+          # Every accepted onion hit must carry multiple infosec signals.
           for source in q9["source_links"]:
               if ".onion" in source["url"].lower():
                   indexed_text = (source.get("title", "") + " " + source.get("snippet", "")).lower()
-                  assert any(term in indexed_text for term in (
-                      "security", "cyber", "infosec", "seguridad", "informatic",
-                      "information security", "penetration test", "vulnerability",
-                  )), source
+                  signals = {
+                      term for term in (
+                          "security", "seguridad", "cyber", "cybersecurity",
+                          "ciberseguridad", "infosec", "informatica", "information",
+                          "computer", "network", "software", "vulnerability",
+                          "penetration", "pentest", "malware", "phishing",
+                          "encryption", "cryptography",
+                      ) if term in indexed_text
+                  }
+                  assert ("cybersecurity" in signals or "ciberseguridad" in signals
+                          or "infosec" in signals or len(signals) >= 2), source
           assert q8["sources"] == [] and "Puedo analizar consultas" in q8["answer"]
           print("Q1-Q8 production conversational, relevance and source assertions passed")
           PY

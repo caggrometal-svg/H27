@@ -335,7 +335,7 @@ async def chat(request: ChatRequest):
             fuente = clasificar_url(item["url"])
             fuente.update({"title": item.get("title", ""), "snippet": item.get("snippet", "")})
             fuentes.append(fuente)
-            claims.extend(extraer_claims(item.get("snippet", ""), item))
+            claims.extend(extraer_claims(" ".join((item.get("title", ""), item.get("snippet", ""))), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         query_terms = set(consulta.lower().split())
         if ({"mrna", "arnm", "rnam"} & query_terms
@@ -412,6 +412,11 @@ async def chat(request: ChatRequest):
         "research_provider": resultado.get("provider", "none"),
         "tor_status": resultado.get("tor_status", "disabled"),
         "tor_error": resultado.get("tor_error"),
+        "socks_status": resultado.get("socks_status", "disabled"),
+        "tor_http_status": resultado.get("tor_http_status"),
+        "query_attempts": int(resultado.get("query_attempts", 0) or 0),
+        "onion_url_count": int(resultado.get("onion_url_count", 0) or 0),
+        "tor_query_used": resultado.get("tor_query_used"),
         "query": construir_query(_consulta_con_contexto(pregunta, history)) if intent == "CONSULTA" else "",
         "sources": fuentes_publicas,
         "claims": [
@@ -437,6 +442,11 @@ async def chat(request: ChatRequest):
         "research_status": resultado.get("status"), "research_provider": resultado.get("provider"),
         "tor_status": resultado.get("tor_status", "disabled"),
         "tor_error": resultado.get("tor_error"),
+        "socks_status": resultado.get("socks_status", "disabled"),
+        "tor_http_status": resultado.get("tor_http_status"),
+        "query_attempts": int(resultado.get("query_attempts", 0) or 0),
+        "onion_url_count": int(resultado.get("onion_url_count", 0) or 0),
+        "tor_query_used": resultado.get("tor_query_used"),
         "engine": "python-research-orchestrator",
         "llm_provider": "Groq", "llm_model": "openai/gpt-oss-120b",
         "llm_context": contexto_llm,
