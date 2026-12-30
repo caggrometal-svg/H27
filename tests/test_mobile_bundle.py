@@ -38,7 +38,9 @@ def test_hybrid_llm_configuration_is_session_scoped_and_uses_server_proxy():
     assert 'sessionStorage.removeItem(GROQ_KEY)' in app
     assert 'localStorage.setItem(GROQ_KEY' not in app
     assert 'apiUrl("/llm/chat")' in app
-    assert '"X-Groq-API-Key":key' in app
+    assert 'if(key)headers["X-Groq-API-Key"]=key' in app
+    assert 'H27_GROQ_API_KEY' in backend
+    assert 'server_llm_ready' in backend
     assert 'api.groq.com' not in app
     assert 'openai/gpt-oss-120b' in backend
     assert 'reasoning_effort' in backend
