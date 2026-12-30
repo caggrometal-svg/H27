@@ -57,6 +57,8 @@ def test_android_onion_links_are_routed_to_tor_browser_bridge():
 
     assert 'window.H27Native.openTor(u.href)' in app
     assert 'u.hostname.toLowerCase().endsWith(".onion")' in app
+    assert 'tor_indexed_url_count' in app
+    assert 'tor_rejected_url_count' in app
     assert 'org.torproject.torbrowser' in workflow
     assert 'addJavascriptInterface' in workflow
     assert 'Abrir servicio .onion con Tor Browser' in app
