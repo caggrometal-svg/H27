@@ -5,7 +5,7 @@ import unicodedata
 from intent_classifier import tipo_meta
 from urllib.parse import urlparse
 
-PATRONES_NO_CONFIABLES = ("parodia", "satira", "onion")
+PATRONES_NO_CONFIABLES = ("parodia", "satira")
 RESPUESTA_NO_VERIFICABLE = "No puedo verificarlo con las fuentes disponibles."
 
 _CONTENT_STOPWORDS = set("""
