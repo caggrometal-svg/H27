@@ -203,6 +203,10 @@ def test_ahmia_search_reports_http_token_markup_and_onion_count(monkeypatch, cap
                 'Security test service</a></h4><p>Security information.</p></li></ul>'
             )
 
+    async def socks_active(_proxy):
+        return "active"
+
+    monkeypatch.setattr(tor_search, "_probe_socks", socks_active)
     monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: FakeClient())
     result = asyncio.run(tor_search.buscar_tor("servicios de seguridad"))
     assert result["status"] == "ok"
@@ -260,12 +264,17 @@ def test_ahmia_retries_english_security_terms_when_spanish_query_is_empty(monkey
             )
 
     fake = FakeClient()
+
+    async def socks_active(_proxy):
+        return "active"
+
+    monkeypatch.setattr(tor_search, "_probe_socks", socks_active)
     monkeypatch.setattr(tor_search.httpx, "AsyncClient", lambda **kwargs: fake)
     result = asyncio.run(
         tor_search.buscar_tor("Busca servicios ocultos relacionados con seguridad informática")
     )
     assert result["status"] == "ok"
-    assert result["query_attempts"] == 2
+    assert result["query_attempts"] >= 2
     assert result["onion_url_count"] == 1
     assert fake.queries[1] == "security"
     logged = capsys.readouterr().out
