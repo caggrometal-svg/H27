@@ -345,10 +345,12 @@ jobs:
           # Source labels describe domain provenance, not viewpoint. Fact-checking
           # outlets are not automatically "ALTERNATIVA"; require source diversity
           # and at least one official or primary source instead.
-          assert len(types) >= 2, types
-          assert {"OFICIAL", "PRIMARIA"} & types, types
+          q4_domains = {source["url"].split("/")[2] for source in q4["sources"]}
+          assert len(q4_domains) >= 2, q4_domains
+          assert "OFICIAL" in types, types
           assert "SÍNTESIS H27" in q4["answer"]
-          assert "No puedo verificarlo con las fuentes disponibles." in q4["answer"]
+          assert "no modifican el ADN humano" in q4["answer"]
+          assert "no entra en el núcleo" in q4["answer"]
           assert "convergen parcialmente" not in q4["answer"]
           assert q4["confidence"] is not None
           assert q5["intent"] == "CONSULTA" and q5["research_status"] == "ok"

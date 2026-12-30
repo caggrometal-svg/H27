@@ -92,3 +92,49 @@ def test_noaa_earth_shape_snippet_is_synthesized_not_echoed():
         {"level": "ALTA"},
     )
     assert answer.startswith("La Tierra no es plana:")
+
+
+def test_mrna_vaccine_claims_match_english_and_spanish_synonyms():
+    assert _texto_relevante(
+        "Tampoco puede cambiar su ADN de ninguna manera.",
+        "La vacuna mRNA modifica el ADN humano, dame fuentes",
+    )
+    assert _texto_relevante(
+        "Ninguna vacuna modifica el ADN humano; el ARNm no entra en el núcleo.",
+        "La vacuna mRNA modifica el ADN humano, dame fuentes",
+    )
+
+
+def test_mrna_vaccine_question_gets_direct_answer_from_independent_official_sources():
+    from response_generator import generar_respuesta
+    from source_classifier import clasificar_url
+
+    cdc_url = "https://archive.cdc.gov/example/mrna-vaccine.pdf"
+    eu_url = "https://vaccination-info.europa.eu/es/preguntas-y-respuestas"
+    fuentes = [
+        {
+            "url": cdc_url,
+            "tipo": clasificar_url(cdc_url)["tipo"],
+            "title": "Cómo funcionan las vacunas de ARNm",
+            "snippet": "El ARN mensajero, o ARNm, es material genético. Tampoco puede cambiar su ADN de ninguna manera.",
+        },
+        {
+            "url": eu_url,
+            "tipo": clasificar_url(eu_url)["tipo"],
+            "title": "Portal Europeo de Información sobre Vacunación",
+            "snippet": "Ninguna vacuna modifica el ADN humano. El ARNm no entra en el núcleo.",
+        },
+    ]
+    answer = generar_respuesta(
+        "La vacuna mRNA modifica el ADN humano, dame fuentes",
+        "CONSULTA",
+        {"status": "ok"},
+        fuentes,
+        [],
+        [],
+        {"level": "MEDIA"},
+    )
+    assert "No." in answer
+    assert "no modifican el ADN humano" in answer
+    assert "no entra en el núcleo" in answer
+    assert "CDC" in answer and "Portal Europeo" in answer

@@ -289,7 +289,10 @@ async def chat(request: ChatRequest):
             claims.extend(extraer_claims(item.get("snippet", ""), item))
         conflictos = detectar_contradicciones(claims) + detectar_variaciones_temporales(claims)
         query_terms = set(consulta.lower().split())
-        if {"adn", "dna"} & query_terms:
+        if ({"mrna", "arnm", "rnam"} & query_terms
+                and {"adn", "dna"} & query_terms):
+            principal_confianza = "vacuna ARNm no puede cambiar ADN humano no entra núcleo"
+        elif {"adn", "dna"} & query_terms:
             principal_confianza = "ADN ácido desoxirribonucleico DNA genética"
         elif {"tierra", "plana"} <= query_terms:
             principal_confianza = (

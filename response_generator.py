@@ -39,10 +39,13 @@ def _texto_relevante(texto, pregunta):
         return bool(grupo_tierra & contenido) and bool(grupo_forma & contenido)
     if {"adn", "dna"} & consulta:
         grupo_molecular = {"adn", "dna"}
-        if {"mrna", "vacuna", "modifica", "modificar"} & consulta:
+        if {"mrna", "arnm", "rnam", "vacuna", "vacunas", "modifica", "modificar"} & consulta:
             grupo_contexto = {
-                "mrna", "vacuna", "modifica", "modificar", "modify",
-                "modifies", "alter", "altera", "cambia", "changes",
+                "mrna", "arnm", "rnam", "vacuna", "vacunas",
+                "modifica", "modificar", "modificacion", "modify", "modifies",
+                "alter", "altera", "alterar", "cambia", "cambiar", "cambian",
+                "change", "changes", "interactua", "interactuan", "interactuar",
+                "afecta", "afectan",
             }
         else:
             grupo_contexto = {
@@ -140,6 +143,51 @@ def _sintesis_fuente_oficial(fuentes):
     return RESPUESTA_NO_VERIFICABLE
 
 
+def _es_consulta_vacuna_mrna_adn(pregunta):
+    tokens = _tokens_contenido(pregunta)
+    return bool({"mrna", "arnm", "rnam"} & tokens) and bool({"adn", "dna"} & tokens)
+
+
+def _sintesis_vacuna_mrna_adn(pregunta, fuentes):
+    """Conclusión directa solo si CDC y Portal Europeo aportan evidencia explícita."""
+    if not _es_consulta_vacuna_mrna_adn(pregunta):
+        return None
+
+    cdc = None
+    europa = None
+    for fuente in fuentes or []:
+        host = _dominio(fuente.get("url", ""))
+        texto = unicodedata.normalize(
+            "NFKD", str(fuente.get("title", "")) + " " + str(fuente.get("snippet", ""))
+        ).lower()
+        texto = "".join(c for c in texto if not unicodedata.combining(c))
+        afirma_no_cambio = bool(re.search(
+            r"(?:no|tampoco|ninguna).{0,100}(?:cambiar|modificar|modifica|modifican|alterar|altera|interactuar|interactua|interactuan).{0,80}(?:adn|dna)"
+            r"|(?:adn|dna).{0,80}(?:no cambia|no se modifica|no interactua)",
+            texto,
+        ))
+        explica_nucleo = bool(re.search(
+            r"(?:arnm|rnam|mrna).{0,180}(?:no entra|no ingresa|no accede).{0,80}(?:nucleo|nucleus)",
+            texto,
+        ))
+        if not afirma_no_cambio:
+            continue
+        if host == "cdc.gov" or host.endswith(".cdc.gov"):
+            cdc = fuente
+        if host == "europa.eu" or host.endswith(".europa.eu"):
+            if explica_nucleo:
+                europa = fuente
+
+    if not cdc or not europa:
+        return None
+    return (
+        "No. La evidencia oficial consultada indica que las vacunas de ARNm no modifican "
+        "el ADN humano. El ARNm actúa como una instrucción temporal para que la célula "
+        "produzca una proteína; no entra en el núcleo, donde se encuentra el ADN. "
+        "El CDC y el Portal Europeo de Información sobre Vacunación respaldan esta conclusión."
+    )
+
+
 def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicciones, confianza, history=None):
     if intent == "SALUDO":
         return "Hola. ¿Qué quieres revisar?"
@@ -183,6 +231,9 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
     if resultados.get("status") != "ok":
         return "No pude consultar fuentes ahora. " + RESPUESTA_NO_VERIFICABLE
     pregunta_referencia = _pregunta_de_referencia(pregunta, history)
+    sintesis_vacuna_mrna = _sintesis_vacuna_mrna_adn(pregunta_referencia, fuentes)
+    if sintesis_vacuna_mrna and not solicita_fuentes(pregunta):
+        return sintesis_vacuna_mrna
     if solicita_fuentes(pregunta):
         fuentes_relevantes = [
             f for f in (fuentes or [])
@@ -224,6 +275,8 @@ def generar_respuesta(pregunta, intent, resultados, fuentes, claims, contradicci
         else:
             sintesis = (construir_perspectiva(fuentes, claims_respaldo, contradicciones_reales)
                         if claims_respaldo else _sintesis_fuente_oficial(fuentes))
+        if sintesis_vacuna_mrna:
+            sintesis = sintesis_vacuna_mrna
         lineas.extend(["", "SÍNTESIS H27", sintesis,
                        f"CONFIANZA: {confianza.get('level', 'INDETERMINADA')}"])
         return "\n".join(lineas)
