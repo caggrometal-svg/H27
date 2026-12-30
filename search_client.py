@@ -492,6 +492,45 @@ async def _buscar_una(query, relevance_query=None, clawifi_fn=None,
         return rows, "+".join(providers) or "none", errors
     return [], "none", errors
 
+def _filter_tor_relevant(items, query):
+    """Filtro onion permisivo por coincidencia parcial en título/descripción."""
+    normalized = unicodedata.normalize("NFKD", str(query or "").lower())
+    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+    terms = [t for t in re.findall(r"[a-z0-9]{3,}", normalized)
+             if t not in SEARCH_STOPWORDS]
+    aliases = {
+        "seguridad": {"seguridad", "security", "cybersecurity", "infosec"},
+        "informatica": {"informatica", "information", "cyber", "security"},
+        "ciberseguridad": {"ciberseguridad", "cybersecurity", "infosec"},
+    }
+    expanded = set()
+    for term in terms:
+        expanded.update(aliases.get(term, {term}))
+    kept = []
+    for item in items or []:
+        title = str(item.get("title") or "")
+        description = str(item.get("snippet") or item.get("description") or "")
+        text = unicodedata.normalize("NFKD", (title + " " + description).lower())
+        text = "".join(c for c in text if not unicodedata.combining(c))
+        hits = sorted(term for term in expanded if term in text)
+        if hits:
+            kept.append(item)
+            reason = "partial_title_or_description_match:" + ",".join(hits)
+        else:
+            reason = "no_topic_match_in_title_or_description"
+        print(json.dumps({
+            "event": "ahmia_relevance_filter",
+            "url_host": (urlparse(str(item.get("url") or "")).hostname or "")[:120],
+            "accepted": bool(hits), "reason": reason,
+        }, ensure_ascii=False), flush=True)
+    print(json.dumps({
+        "event": "ahmia_relevance_summary", "query_exact": query,
+        "received": len(items or []), "discarded": len(items or []) - len(kept),
+        "accepted": len(kept),
+    }, ensure_ascii=False), flush=True)
+    return kept
+
+
 async def buscar(query):
     query = " ".join(str(query or "").split())[:500]
     if not query:
@@ -579,12 +618,12 @@ async def buscar(query):
     # Ahmia is an index, not a relevance oracle. Keep onion links only when
     # their indexed title/snippet matches the actual query variant used.
     tor_query = tor_result.get("query_used") or query
-    relevant_tor_rows = _filter_relevant(raw_tor_rows, tor_query)
+    relevant_tor_rows = _filter_tor_relevant(raw_tor_rows, tor_query)
     tor_rows = [
         row for row in relevant_tor_rows
         if (urlparse(str(row.get("url") or "")).hostname or "").lower().endswith(".onion")
     ]
-    if tor_result.get("status") == "ok" and not tor_rows:
+    if tor_result.get("status") in {"ok", "empty"} and not tor_rows:
         tor_result = {**tor_result, "status": "empty", "error": "no_relevant_onion_results"}
     for row in tor_rows:
         key = row["url"].rstrip("/").lower()
