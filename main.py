@@ -342,7 +342,7 @@ async def chat(request: ChatRequest):
                 and {"adn", "dna"} & query_terms):
             principal_confianza = "vacuna ARNm no puede cambiar ADN humano no entra núcleo"
         elif {"adn", "dna"} & query_terms:
-            principal_confianza = "ADN ácido desoxirribonucleico DNA genética"
+            principal_confianza = "ADN ácido desoxirribonucleico DNA molécula transporta información genética desarrollo funcionamiento organismo"
         elif {"tierra", "plana"} <= query_terms:
             principal_confianza = (
                 "Earth shape oblate spheroid"
