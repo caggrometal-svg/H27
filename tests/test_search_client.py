@@ -354,7 +354,7 @@ def test_chat_filters_onion_results_with_actual_ahmia_query_variant(monkeypatch)
             "results": [{
                 "title": "Security service",
                 "url": "http://security123.onion/",
-                "snippet": "A security onion service.",
+                "snippet": "Hidden service accessible through Tor.",
             }],
             "query_used": "security",
         }
