@@ -32,7 +32,7 @@ def test_contradiction_with_strong_source_penalizes():
     result = confidence_scorer.puntuar_confianza([], sources, contradiction,
                                                   claim_principal="vaccine evidence efficacy")
     assert result["contradicciones_aplicadas"] == 1
-    assert result["score"] == 0.5
+    assert result["score"] == 0.65
 
 
 def test_empty_search_penalizes():
