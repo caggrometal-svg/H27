@@ -276,23 +276,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify deployed revision ancestry
+      - name: Verify deployed revision matches current main
         shell: bash
         run: |
           set -euo pipefail
           git fetch origin main
-          for attempt in $(seq 1 20); do
-            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 10 --max-time 20 https://h27.onrender.com/health || true)
-            if [ "$code" = "200" ]; then
-              deployed=$(python -c "import json; print(json.load(open('/tmp/health.json')).get('deployment_commit') or '')")
-              if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$GITHUB_SHA" "$deployed" && git merge-base --is-ancestor "$deployed" origin/main; then
-                cat /tmp/health.json
-                exit 0
-              fi
+          expected=$(git rev-parse origin/main)
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "$expected"; then
+            echo "Tested revision $GITHUB_SHA is not an ancestor of current main $expected"
+            exit 1
+          fi
+          for attempt in $(seq 1 40); do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --connect-timeout 5 --max-time 10 https://h27.onrender.com/health || true)
+            deployed=$(python -c "import json; print(json.load(open('/tmp/health.json')).get('deployment_commit') or '')" 2>/dev/null || true)
+            if [ "$code" = "200" ] && [ "$deployed" = "$expected" ]; then
+              echo "Render LIVE exact HEAD match: $deployed"
+              cat /tmp/health.json
+              exit 0
             fi
-            echo "Health HTTP $code; deployed revision not a valid descendant; retry $attempt"
-            sleep 10
+            echo "Attempt $attempt/40: HTTP=$code deployed=$deployed expected=$expected"
+            if [ "$attempt" -lt 40 ]; then sleep 15; fi
           done
+          echo "Render did not converge to exact main HEAD $expected"
           cat /tmp/health.json || true
           exit 1
 
