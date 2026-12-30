@@ -119,6 +119,7 @@ async def run_audit():
             "form_token_detected": result.get("form_token_detected", False),
             "result_markup_detected": result.get("result_markup_detected", False),
             "onion_url_count": len(urls),
+            "query_attempts": result.get("query_attempts", 0),
             "error": result.get("error"),
             "sources": rows[:8],
             "passed": len(urls) >= 1,

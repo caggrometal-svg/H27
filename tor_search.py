@@ -20,13 +20,14 @@ TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 def _audit_log(http_status=None, form_token_detected=False,
                result_markup_detected=False, onion_url_count=0,
-               status="unavailable", error=None):
+               status="unavailable", error=None, query_attempts=0):
     print(json.dumps({
         "event": "ahmia_search",
         "http_status": http_status,
         "form_token_detected": bool(form_token_detected),
         "result_markup_detected": bool(result_markup_detected),
         "onion_url_count": int(onion_url_count),
+        "query_attempts": int(query_attempts),
         "status": status,
         "error": error,
     }, ensure_ascii=False), flush=True)
@@ -169,18 +170,23 @@ async def buscar_tor(query):
     if not tor_enabled():
         return {"status": "disabled", "provider": "Tor/Ahmia", "results": [],
                 "http_status": None, "form_token_detected": False,
-                "result_markup_detected": False, "onion_url_count": 0}
+                "result_markup_detected": False, "onion_url_count": 0,
+                "query_attempts": 0}
 
     query = " ".join(str(query or "").split())[:300]
     if not query:
         return {"status": "unavailable", "provider": "Tor/Ahmia", "results": [],
                 "http_status": None, "form_token_detected": False,
-                "result_markup_detected": False, "onion_url_count": 0}
+                "result_markup_detected": False, "onion_url_count": 0,
+                "query_attempts": 0}
 
     proxy = os.getenv("H27_TOR_SOCKS_URL", DEFAULT_TOR_SOCKS_URL).strip()
     http_status = None
     token_detected = False
     result_markup_detected = False
+    query_variants = [query]
+    if any(term in query.lower() for term in ("seguridad", "ciberseguridad", "informatica")):
+        query_variants.extend(["security", "cybersecurity", "infosec"])
     try:
         parsed_proxy = urlparse(proxy)
         proxy_port = parsed_proxy.port
@@ -196,7 +202,7 @@ async def buscar_tor(query):
             "status": "unavailable", "provider": "Ahmia/Tor",
             "results": [], "error": error, "http_status": None,
             "form_token_detected": False, "result_markup_detected": False,
-            "onion_url_count": 0,
+            "onion_url_count": 0, "query_attempts": 0,
         }
     try:
         base = _onion_base_url()
@@ -227,22 +233,31 @@ async def buscar_tor(query):
                     "results": [], "error": error, "http_status": http_status,
                     "form_token_detected": False,
                     "result_markup_detected": token_parser.result_markup_detected,
-                    "onion_url_count": 0,
+                    "onion_url_count": 0, "query_attempts": 0,
                 }
-            response = await client.get(
-                base + "/search/",
-                params={"q": query, token_parser.token_name: token_parser.token_value},
-            )
-            http_status = response.status_code
-            response.raise_for_status()
 
-        parser = _AhmiaParser()
-        parser.feed(response.text)
-        result_markup_detected = parser.result_markup_detected
-        results = _normalise_onion_results(parser.rows)
+            combined_rows = []
+            attempts_used = 0
+            for search_query in query_variants:
+                attempts_used += 1
+                response = await client.get(
+                    base + "/search/",
+                    params={"q": search_query, token_parser.token_name: token_parser.token_value},
+                )
+                http_status = response.status_code
+                response.raise_for_status()
+                parser = _AhmiaParser()
+                parser.feed(response.text)
+                result_markup_detected = result_markup_detected or parser.result_markup_detected
+                combined_rows.extend(parser.rows)
+                results = _normalise_onion_results(combined_rows)
+                if results:
+                    break
+
+        results = _normalise_onion_results(combined_rows)
         if results:
             status, error = "ok", None
-        elif parser.result_markup_detected or parser.explicit_no_results:
+        elif result_markup_detected:
             status, error = "empty", None
         else:
             status, error = "unavailable", "ahmia_search_markup_unrecognized"
@@ -253,12 +268,13 @@ async def buscar_tor(query):
             onion_url_count=len(results),
             status=status,
             error=error,
+            query_attempts=attempts_used,
         )
         result = {
             "status": status, "provider": "Ahmia/Tor", "results": results,
             "http_status": http_status, "form_token_detected": token_detected,
             "result_markup_detected": result_markup_detected,
-            "onion_url_count": len(results),
+            "onion_url_count": len(results), "query_attempts": attempts_used,
         }
         if error:
             result["error"] = error
@@ -282,4 +298,5 @@ async def buscar_tor(query):
             "form_token_detected": token_detected,
             "result_markup_detected": result_markup_detected,
             "onion_url_count": 0,
+            "query_attempts": 0,
         }
